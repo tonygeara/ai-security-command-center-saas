@@ -2372,7 +2372,7 @@ import virtual_drone
 from virtual_drone import VirtualDrone  # noqa: E402
 import satview as satellite_mod
 import dronedetect as dronedetect_mod
-import pages.satellite, pages.detector, pages.dialogs, pages.drone_control, pages.drone_grid, pages.virtual_drones, pages.drone_add, pages.fleet, pages.device_wizard, pages.maps, pages.safety, pages.live4d, pages.mapsearch, pages.coverage, pages.alarms, pages.replay, pages.reports, pages.robot_add, pages.robots  # noqa: E401
+import pages.satellite, pages.detector, pages.dialogs, pages.drone_control, pages.drone_grid, pages.virtual_drones, pages.drone_add, pages.fleet, pages.device_wizard, pages.maps, pages.safety, pages.live4d, pages.mapsearch, pages.coverage, pages.alarms, pages.replay, pages.reports, pages.robot_add, pages.robots, pages.dock_setup  # noqa: E401
 import users as user_accounts
 import web_access
 import web_records
@@ -5722,6 +5722,16 @@ ROBOT_ADD_EMBED = hud_page("Add a robot", pages.robot_add.BODY + pages.robot_add
 @app.route("/robot-add")
 def robot_add_page():
     return Response(ROBOT_ADD_EMBED if request.args.get("embed") else ROBOT_ADD_PAGE, mimetype="text/html")
+
+
+DOCK_SETUP_PAGE = hud_page("Set up DJI Docks", pages.dock_setup.BODY, active="devices")
+DOCK_SETUP_EMBED = hud_page("Set up DJI Docks", pages.dock_setup.BODY + pages.robot_add.EMBED, active="devices", nav=False)
+
+
+@app.route("/dock-setup")
+def dock_setup_page():
+    """Devices → Docks: setting up DJI Docks (admins; the page's calls are admin-only)."""
+    return Response(DOCK_SETUP_EMBED if request.args.get("embed") else DOCK_SETUP_PAGE, mimetype="text/html")
 
 
 @app.route("/api/robot/kinds")

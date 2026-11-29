@@ -36,7 +36,7 @@ const KINDS=[
  {k:'px4',t:'PX4',d:'Drones running PX4 (Holybro, ModalAI, Auterion-based and many custom builds), over a telemetry radio, a companion computer or the network (MAVLink).',tag:'ready'},
  {k:'ardupilot',t:'ArduPilot',d:'Drones running ArduPilot / ArduCopter (CubePilot, Matek, Pixhawk builds and many commercial drones), over a radio, companion computer or network (MAVLink).',tag:'ready'},
  {k:'mavsdk',t:'Other MAVLink / MAVSDK drone',d:'Any autopilot that speaks MAVLink (also MAVSDK-based systems and simulators such as SITL or Gazebo).',tag:'ready'},
- {k:'dock',t:'DJI Dock',d:'DJI Dock 2 / Dock 3 / Dock 4: set up from the Drone page by an admin (DJI Cloud API).',tag:'ready'},
+ {k:'dock',t:'DJI Dock',d:'DJI Dock 2 / Dock 3 / Dock 4: set up under Devices → Docks by an admin (DJI Cloud API).',tag:'ready'},
  {k:'virtual',t:'Virtual drone',d:'A simulated drone for tests, training and demos. Never controls a real aircraft.',tag:'ready'},
  {k:'azur',t:'Azur Drones (Skeyetech)',d:'Drone-in-a-box security system. Connected through Azur Drones’ partner API.',tag:'req'},
  {k:'asylon',t:'Asylon (DroneSentry)',d:'Robotic security drone-in-a-box. Connected through Asylon’s partner API.',tag:'req'},
@@ -65,7 +65,7 @@ function pick(k){cur=k;draw();msg('');const f=$('daForm');const x=KINDS.find(y=>
  else if(k==='px4')f.innerHTML=mavForm('PX4 drone','In QGroundControl or the companion computer, send MAVLink to this PC’s address. The drone flies routes in Hold/Position modes; keyboard and gamepad flying is not available for PX4 yet.');
  else if(k==='ardupilot')f.innerHTML=mavForm('ArduPilot drone','In Mission Planner or on the companion computer (mavlink-router, MAVProxy), send MAVLink to this PC’s address. The PC flies it in GUIDED mode.');
  else if(k==='mavsdk')f.innerHTML=mavForm('MAVLink drone','Any autopilot that speaks MAVLink 2 with the common command set (take-off, reposition, return to launch, land).');
- else if(k==='dock'){f.innerHTML=`<h3>DJI Dock</h3><div class="muted">Docks are registered on the Drone page under <b>DJI Docks</b> (admins). They need the DJI Docks licence feature.</div><div class="actions" style="margin-top:10px"><a class="hud-btn primary" href="/drone-control#docks" target="_top">Open DJI Docks</a></div>`}
+ else if(k==='dock'){f.innerHTML=`<h3>DJI Dock</h3><div class="muted">Docks are set up and registered under <b>Devices → Docks</b> (admins), then used on the Drone page under <b>DJI Docks</b>. They need the DJI Docks licence feature.</div><div class="actions" style="margin-top:10px"><a class="hud-btn primary" href="/setup/add#docks" target="_top">Set up a dock</a></div>`}
  else if(k==='virtual'){f.innerHTML=`<h3>Virtual drone</h3><div class="muted">Choose its start point on the map in the Virtual drones tab.</div><div class="actions" style="margin-top:10px"><a class="hud-btn primary" href="/virtual-drones" target="_top">Open Virtual drones</a></div>`}
  else if(k==='others'){f.innerHTML=`<h3>Find a drone on the network</h3><div class="muted">Switch the drone on and make sure its radio or companion computer sends MAVLink to this PC (UDP ports 14550, 14540, 14551 or 14560). The PC listens for about 6 seconds.</div>
   <div class="actions" style="margin-top:10px"><button class="hud-btn primary" id="scanBtn" onclick="scan()">Search now</button></div><div id="found"></div>
