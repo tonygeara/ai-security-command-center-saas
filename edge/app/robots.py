@@ -19,6 +19,19 @@ UNITREE_MODELS = {"go2": "Go2", "b2": "B2"}
 ARRIVE_M = 0.6           # a stop is reached within this distance
 STOP_TIMEOUT_S = 300     # give up walking to one stop after this
 EARTH_M = 111320.0
+MAX_FROM_PLACE_M = 2000  # a stop must be within this of where the robot was put on the map (odometry drifts)
+
+
+def map_point(lat, lon):
+    """(lat, lon) as floats, or ValueError when it is not a real position on the map (missing, NaN, infinite, out of
+    range)."""
+    try:
+        lat, lon = float(lat), float(lon)
+    except (TypeError, ValueError):
+        raise ValueError("That is not a position on the map.") from None
+    if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("That is not a position on the map.")
+    return lat, lon
 
 
 # ---------------------------------------------------------------- map <-> odometry
@@ -69,7 +82,10 @@ class Placement:
     @staticmethod
     def from_dict(d):
         try:
-            return Placement(float(d["lat"]), float(d["lon"]), float(d["heading"]), float(d["ox"]), float(d["oy"]), float(d["oyaw"]))
+            vals = [float(d[k]) for k in ("heading", "ox", "oy", "oyaw")]
+            if not all(math.isfinite(v) for v in vals):
+                return None
+            return Placement(*map_point(d["lat"], d["lon"]), *vals)
         except (KeyError, TypeError, ValueError):
             return None
 
@@ -417,8 +433,15 @@ class Robot:
         return out
 
     def put_on_map(self, lat, lon, heading):
+        lat, lon = map_point(lat, lon)
+        try:
+            heading = float(heading or 0)
+        except (TypeError, ValueError):
+            raise ValueError("The direction it faces must be a number of degrees.") from None
+        if not math.isfinite(heading):
+            raise ValueError("The direction it faces must be a number of degrees.")
         s = self.driver.state()
-        self.place = Placement(float(lat), float(lon), float(heading) % 360, s["x"], s["y"], s["yaw"])
+        self.place = Placement(lat, lon, heading % 360, s["x"], s["y"], s["yaw"])
         self.cfg["place"] = self.place.as_dict()
         self.save()
 
@@ -456,8 +479,18 @@ class Robot:
         self._need_place()
         if not points:
             raise ValueError("The route has no stops.")
+        pts = []
+        for p in points:
+            if not isinstance(p, dict):
+                raise ValueError("That is not a position on the map.")
+            lat, lon = map_point(p.get("lat"), p.get("lon"))
+            far = math.hypot(*ll_to_xy(self.place.lat, self.place.lon, lat, lon))
+            if far > MAX_FROM_PLACE_M:
+                raise ValueError(f"That stop is {far / 1000:.1f} km from where the robot was put on the map: "
+                                 f"robots walk at most {MAX_FROM_PLACE_M / 1000:g} km from there.")
+            pts.append({"lat": lat, "lon": lon})
         self.stop_route()
-        run = {"active": True, "stop": False, "name": name, "points": [{"lat": float(p["lat"]), "lon": float(p["lon"])} for p in points],
+        run = {"active": True, "stop": False, "name": name, "points": pts,
                "index": 0, "loop": bool(loop), "end": end}
         self.run = run
         self.job = "patrol" if loop or len(points) > 1 else "going"

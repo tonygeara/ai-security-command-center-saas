@@ -98,6 +98,7 @@ BODY = r"""
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 const fmtM=m=>m>=1000?(m/1000).toFixed(m%1000?1:0)+' km':m+' m';
 let data={detectors:[],seen:{},drones:[],events:[],cameras:[]},dets=[],adding=false,saveT=null,fitted=false,editing=0,dragDrone=null,dragMoved=false;
 const map=L.map('dtMap',{maxZoom:20}).setView([33.9,35.5],15);
@@ -254,7 +255,7 @@ function renderIcDrones(){const ours=(data.fleet||[]).filter(x=>x.mine&&!String(
   $('icDrones').innerHTML=ours.length?ours.map(x=>`<label style="display:flex;gap:5px;align-items:center;text-transform:none;letter-spacing:0;margin:0"><input type="checkbox" value="${esc(x.slot)}" ${pick.includes(x.slot)?'checked':''} onchange="saveSettings()">${esc(x.label)}${x.virtual?' <span class="muted">(virtual)</span>':''}</label>`).join(''):'<span class="muted">No drones of yours yet.</span>'}
 function renderIntercept(){const ic=data.intercept||[],intr=(data.drones||[]).some(x=>x.intruder);
   $('icState').textContent=ic.length?ic.reduce((n,t)=>n+t.drones.length,0)+' DRONE(S) OUT':data.settings.intercept_auto?'AUTOMATIC':'BY HAND';
-  $('icActive').innerHTML=ic.map(t=>`<div class="dt-ic"><h4><span>🛫 ${t.drones.map(x=>esc(x.label)).join(', ')} → ${esc(t.label)}</span><button onclick="recall('${esc(t.target)}')">Recall</button></h4>
+  $('icActive').innerHTML=ic.map(t=>`<div class="dt-ic"><h4><span>🛫 ${t.drones.map(x=>esc(x.label)).join(', ')} → ${esc(t.label)}</span><button onclick="recall(${jq(t.target)})">Recall</button></h4>
     <div style="font-size:12px;margin-top:4px;color:#7fdcff">${t.drones.map(x=>esc(x.label)+': '+(x.distance_m==null?'no position':fmtM(x.distance_m)+' to go'+(x.alt!=null?' · '+Math.round(x.alt)+' m high':''))).join(' · ')}</div>
     <div class="muted" style="font-size:11px;margin-top:4px">For ${Math.round(t.for_s/60)} min · ${t.seen_s<5?'seen now':'last seen '+t.seen_s+' s ago'} · sent ${esc(t.by)}</div></div>`).join('')}
 async function sendNow(){const r=await fetch('/api/detector/intercept',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({target:'all'})});

@@ -87,6 +87,18 @@ UNKNOWN_FACE_WAIT_SECONDS = 30    # first look at a person's face-recognition re
 UNKNOWN_FACE_MIN_ATTEMPTS = 6     # failed face attempts before an in-view person counts as unknown
 UNKNOWN_FACE_MAX_SECONDS = 300    # decide by then even if the person is still in view
 
+def _latlon(lat, lon):
+    """(lat, lon) as floats; ValueError when it is not a real position on the map (missing, NaN, infinite, out of range).
+    A NaN would also slip past every distance check (NaN > limit is false) and break the JSON answers."""
+    try:
+        lat, lon = float(lat), float(lon)
+    except (TypeError, ValueError):
+        raise ValueError("That is not a position on the map.") from None
+    if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("That is not a position on the map.")
+    return lat, lon
+
+
 def _replace_file(src, dst):
     """os.replace, retried briefly: on Windows it is refused while another thread or program (backup,
     antivirus, a reader of the same settings) has the file open for a moment."""
@@ -175,7 +187,7 @@ TELEGRAM_DEFAULTS = {
 }
 
 PORT = int(os.environ.get("AI_SECURITY_PORT", "8080"))
-APP_VERSION = "V11.29.0"
+APP_VERSION = "V11.29.1"
 
 DISPLAY_SECONDS = 7
 SPEECH_COOLDOWN = 300
@@ -196,6 +208,23 @@ DRONE_SCAN_LABEL_TTL = 2.5
 ENROLL_SAMPLES = 3
 
 app = Flask(__name__)
+
+
+def _no_nan(word):
+    raise ValueError(f"{word} is not a number")
+
+
+class _StrictJSON(app.json_provider_class):
+    """Requests may not carry NaN / Infinity (Python's json accepts them): they slip past every limit check
+    (NaN > limit is false) and, once saved, make the PC's own JSON answers unreadable to the browser."""
+
+    def loads(self, s, **kwargs):
+        kwargs.setdefault("parse_constant", _no_nan)
+        return super().loads(s, **kwargs)
+
+
+app.json_provider_class = _StrictJSON
+app.json = _StrictJSON(app)
 
 try:
     cv2.setNumThreads(1)
@@ -5360,12 +5389,15 @@ def api_drone_command():
     if cmd == "gimbal":
         args = {"pitch": max(-90.0, min(30.0, float(args.get("pitch") or 0)))}
     elif cmd == "sim_on":
-        args = {"lat": float(args.get("lat") or 0), "lon": float(args.get("lon") or 0)}
+        try:
+            args = dict(zip(("lat", "lon"), _latlon(args.get("lat") or 0, args.get("lon") or 0)))
+        except ValueError as e:
+            return jsonify({"ok": False, "error": str(e)}), 400
     elif cmd == "control_on":
         args = {"speed": max(0.1, min(DRONE_LIMITS["max_speed_level"], float(args.get("speed") or 0.3)))}
     elif cmd == "goto":
         try:
-            lat, lon = float(args["lat"]), float(args["lon"])
+            lat, lon = _latlon(args["lat"], args["lon"])
         except (KeyError, TypeError, ValueError):
             return jsonify({"ok": False, "error": "Click the map to choose where to fly."}), 400
         tel = link["telemetry"]
@@ -5923,7 +5955,10 @@ def api_robots():
             if r.driver.state().get("connected"):
                 break
             time.sleep(0.05)
-        r.put_on_map(float(data["lat"]), float(data["lon"]), float(data.get("heading") or 0))
+        try:
+            r.put_on_map(data["lat"], data["lon"], data.get("heading") or 0)
+        except ValueError:
+            pass  # added without a place: put it on the map from the Robots page
     _save_robots()
     audit_record("robot: added", target=cfg["name"], detail={"kind": kind, "slot": cfg["slot"]})
     return jsonify({"ok": True, "slot": cfg["slot"], "name": cfg["name"]})
@@ -5964,11 +5999,13 @@ def api_robot_command(slot):
         return jsonify({"ok": False, "error": f"{r.name} is not connected" + (f": {r.error}" if r.error else ".")}), 409
     try:
         if cmd == "place":
-            r.put_on_map(float(data["lat"]), float(data["lon"]), float(data.get("heading") or 0))
+            r.put_on_map(data["lat"], data["lon"], data.get("heading") or 0)
             msg = f"{r.name} put on the map."
         elif cmd in ("goto", "patrol"):
-            pts = [{"lat": float(data["lat"]), "lon": float(data["lon"])}] if cmd == "goto" else \
-                  [{"lat": float(p["lat"]), "lon": float(p["lon"])} for p in (data.get("points") or [])][:50]
+            raw = [data] if cmd == "goto" else data.get("points") or []
+            if not isinstance(raw, list) or not all(isinstance(p, dict) for p in raw):
+                raise ValueError("That is not a position on the map.")
+            pts = [dict(zip(("lat", "lon"), _latlon(p.get("lat"), p.get("lon")))) for p in raw][:50]
             z = _robot_nogo(pts, r)
             if z:
                 return jsonify({"ok": False, "error": f"That walk goes through the no-go zone “{z['name']}”."}), 409
@@ -6010,7 +6047,7 @@ def api_virtual_drones():
         if len(virtual_drones) >= VIRTUAL_MAX:
             return jsonify({"ok": False, "error": f"{VIRTUAL_MAX} virtual drones maximum."}), 409
         try:
-            home = (float(data["lat"]), float(data["lon"]))
+            home = _latlon(data["lat"], data["lon"])
         except (KeyError, TypeError, ValueError):
             return jsonify({"ok": False, "error": "Click the map to choose where the virtual drone starts."}), 400
         n = next(i for i in range(1, VIRTUAL_MAX + 2) if f"{VIRTUAL_PREFIX}{i}" not in virtual_drones)
@@ -6066,7 +6103,7 @@ def api_virtual_drone(slot):
             v._close()
         elif action == "move":  # put it there now (testing): flying it keeps its height; landed, its home moves too
             try:
-                lat, lon = float(data["lat"]), float(data["lon"])
+                lat, lon = _latlon(data["lat"], data["lon"])
             except (KeyError, TypeError, ValueError):
                 return jsonify({"ok": False, "error": "No position."}), 400
             if not (-90 <= lat <= 90 and -180 <= lon <= 180):
@@ -6078,7 +6115,7 @@ def api_virtual_drone(slot):
             if v.flying:
                 return jsonify({"ok": False, "error": "Land it before moving its home point."}), 409
             try:
-                v.home = (float(data["lat"]), float(data["lon"]))
+                v.home = _latlon(data["lat"], data["lon"])
             except (KeyError, TypeError, ValueError):
                 return jsonify({"ok": False, "error": "No position."}), 400
             v.lat, v.lon = v.home
@@ -6757,7 +6794,7 @@ def api_dock_control(sn):
     x = dock_hub.summary(sn)
     if action == "goto":
         try:
-            lat, lon = float(data["lat"]), float(data["lon"])
+            lat, lon = _latlon(data["lat"], data["lon"])
         except (KeyError, TypeError, ValueError):
             return jsonify({"ok": False, "error": "Click the map where the drone should go."}), 400
         alt = max(dock_wayline.MIN_ALT, min(dock_wayline.MAX_ALT, float(data.get("alt") or load_response_settings()["altitude_m"])))
@@ -6793,7 +6830,7 @@ def api_dock_control(sn):
                   "gimbal_down": "Camera pointing straight down.", "gimbal_center": "Camera level."}[action]
     elif action in ("look_at", "orbit"):
         try:
-            lat, lon = float(data["lat"]), float(data["lon"])
+            lat, lon = _latlon(data["lat"], data["lon"])
         except (KeyError, TypeError, ValueError):
             return jsonify({"ok": False, "error": "Click the map on the spot."}), 400
         limit = int(d.get("range_m") or DOCK_RANGE_DEFAULT)
@@ -6996,7 +7033,7 @@ def api_docks_simulate():
         return jsonify({"ok": False, "error": f"{DOCK_SIM_MAX} simulated docks maximum."}), 409
     data = request.get_json(silent=True) or {}
     try:
-        home = (float(data["lat"]), float(data["lon"]))
+        home = _latlon(data["lat"], data["lon"])
     except (KeyError, TypeError, ValueError):
         home = VIRTUAL_DEFAULT_HOME
     n = next(i for i in range(1, DOCK_SIM_MAX + 2) if f"SIMDOCK{i}" not in dock_hub.local and f"SIMDOCK{i}" not in dock_store.docks())
@@ -7073,7 +7110,7 @@ def api_drone_pin():
             pins.pop(slot, None)
         else:
             try:
-                lat, lon = float(data["lat"]), float(data["lon"])
+                lat, lon = _latlon(data["lat"], data["lon"])
                 if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
                     raise ValueError
             except (KeyError, TypeError, ValueError):
@@ -9858,7 +9895,7 @@ def save_safety(update):
             s[k] = {**s[k], **update[k]}
     if "site" in update:
         site = update["site"]
-        s["site"] = {"lat": float(site["lat"]), "lon": float(site["lon"])} if site else None
+        s["site"] = dict(zip(("lat", "lon"), _latlon(site["lat"], site["lon"]))) if site else None
     s = {**s, "weather": weather.clean_settings(s["weather"]), "traffic": airtraffic.clean_settings(s["traffic"]),
          "rf": rf.clean_settings(s["rf"])}
     tmp = SAFETY_FILE + ".tmp"
@@ -10193,7 +10230,7 @@ def api_rf_check():
     if not c:
         return jsonify({"ok": False, "error": "Set the controller position on Flight Safety, or connect a drone."}), 409
     try:
-        stops = [(float(p["lat"]), float(p["lon"])) for p in data.get("points") or []][:mapping.MAX_POINTS]
+        stops = [_latlon(p["lat"], p["lon"]) for p in data.get("points") or []][:mapping.MAX_POINTS]
         alt = max(5.0, min(float(DRONE_LIMITS["max_altitude_m"]), float(data.get("alt") or 30)))
     except (TypeError, ValueError, KeyError):
         return jsonify({"ok": False, "error": "Invalid stops."}), 400
@@ -11171,7 +11208,7 @@ def api_coverage_at():
 def api_coverage_send():
     data = request.get_json(silent=True) or {}
     try:
-        lat, lon = float(data["lat"]), float(data["lon"])
+        lat, lon = _latlon(data["lat"], data["lon"])
     except (KeyError, TypeError, ValueError):
         return jsonify({"ok": False, "error": "lat and lon needed"}), 400
     r = send_drone_to_point(lat, lon, by="dashboard: send to spot")

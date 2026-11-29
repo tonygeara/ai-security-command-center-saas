@@ -34,6 +34,7 @@ BODY = r"""
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 const map=L.map('rbMap',{maxZoom:21}).setView([20,0],2);
 L.tileLayer('/tiles/sat/{z}/{x}/{y}',{maxZoom:21,maxNativeZoom:19}).addTo(map);
 if(window.addMapSearch)try{addMapSearch(map)}catch(e){}
@@ -55,7 +56,7 @@ function draw(){botL.clearLayers();
     m.on('click',()=>{sel=r.slot;render()})})}
 function card(r){const sdkNote=!r.connected&&r.error?`<div class="muted" style="color:#ff9ea8">${esc(r.error)}</div>`:'';
   const busy=!allowed?'disabled title="Not included in this licence"':'';
-  return `<div class="rb-card ${sel===r.slot?'sel':''}" id="card-${esc(r.slot)}" onclick="sel='${esc(r.slot)}';render()"><h4><span>${esc(r.name)} <span class="muted" style="font-weight:normal">${esc(r.kind_name)}${r.model?' '+esc(r.model):''}</span></span>${tag(r)}</h4>
+  return `<div class="rb-card ${sel===r.slot?'sel':''}" id="card-${esc(r.slot)}" onclick="sel=${jq(r.slot)};render()"><h4><span>${esc(r.name)} <span class="muted" style="font-weight:normal">${esc(r.kind_name)}${r.model?' '+esc(r.model):''}</span></span>${tag(r)}</h4>
   <div class="muted">${r.placed?(r.lat!=null?`Battery ${r.battery!=null?r.battery+'%':'–'} · facing ${r.heading}°`:''):'<b style="color:#ffcf7a">Not on the map yet:</b> press Put on map.'}${r.route?` · ${esc(r.route.name)}, stop ${r.route.index+1} of ${r.route.points.length}${r.route.loop?' (repeating)':''}`:''}</div>${sdkNote}
   <div class="rb-btns" onclick="event.stopPropagation()">
    <button class="hud-btn" ${busy} onclick="placeStart('${r.slot}')">📍 Put on map</button>

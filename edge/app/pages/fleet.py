@@ -54,6 +54,7 @@ BODY = r"""
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 const fmtM=m=>m==null?'–':m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
 const COL={patrol:'#25c7ff',response:'#ff9f43',watching:'#c18bff',backup:'#ffcf7a',standby:'#ffcf7a',flying:'#e9f8ff',ready:'#26ee89',offline:'#6d8b9d'};
 const TAG={patrol:'PATROL',response:'RESPONSE',watching:'WATCHING',backup:'BACKUP',standby:'BACKUP',flying:'FLYING',ready:'READY',offline:'OFFLINE'};
@@ -123,18 +124,18 @@ function card(x){const c=COL[x.job]||'#e9f8ff',dis=!data.allowed||x.over_limit,l
   if(live&&x.heading!=null&&x.flying)st2.push(`heading ${Math.round((x.heading+360)%360)}°`);if(x.over_limit)st2.push('<b style="color:#ff9ea8">over the licence\'s drone limit</b>');
   const pr=x.patrol_route?`Patrol route: <b>${esc(x.patrol_route.name)}</b> (${x.patrol_route.points.length} stops${x.patrol_route.loop?', repeats':''})`:'No patrol route yet';
   return `<div class="fl-card ${sel.has(x.slot)?'sel':''}" id="card-${esc(x.slot)}" data-slot="${esc(x.slot)}">
-  <h4><input type="checkbox" title="Tick to send with other drones" ${sel.has(x.slot)?'checked':''} onchange="tick('${esc(x.slot)}',this.checked)"><i style="background:${c}"></i><span class="nm" onclick="findDrone('${esc(x.slot)}')">${esc(x.label)}</span>${x.virtual?'<small class="muted">virtual</small>':''}<span class="fl-tag" style="color:${c};border-color:${c}55">${TAG[x.job]}</span></h4>
+  <h4><input type="checkbox" title="Tick to send with other drones" ${sel.has(x.slot)?'checked':''} onchange="tick(${jq(x.slot)},this.checked)"><i style="background:${c}"></i><span class="nm" onclick="findDrone(${jq(x.slot)})">${esc(x.label)}</span>${x.virtual?'<small class="muted">virtual</small>':''}<span class="fl-tag" style="color:${c};border-color:${c}55">${TAG[x.job]}</span></h4>
   <div class="fl-st">${st.join(' · ')}<br>${st2.join(' · ')||'&nbsp;'}<br><span style="color:#6d8b9d">${pr}</span></div>
   <div class="fl-acts">
-   <button ${dis||!live||x.flying?'disabled':''} onclick="cmd('${esc(x.slot)}','takeoff')">⬆ Take off</button>
-   <button ${dis||!x.flying?'disabled':''} onclick="hover('${esc(x.slot)}')">■ Hover</button>
-   <button ${dis||!x.flying?'disabled':''} class="r" onclick="cmd('${esc(x.slot)}','go_home','Return home?')">⌂ Home</button>
-   <button ${dis||!x.flying?'disabled':''} onclick="cmd('${esc(x.slot)}','land','Land where it is now?')">⬇ Land</button>
-   <button ${dis||!live?'disabled':''} class="${picking&&picking.slot===x.slot?'on':''}" onclick="pickSend('${esc(x.slot)}')">➤ Send to…</button>
-   <button ${dis?'disabled':''} class="${ed?'on':''}" onclick="editRoute('${esc(x.slot)}')">✎ Patrol route</button>
-   <button ${dis||!live||!x.patrol_route?'disabled':''} onclick="flyPatrol('${esc(x.slot)}')">▶ Fly patrol</button>
-   <button ${dis||!x.route?'disabled':''} onclick="stopRoute('${esc(x.slot)}')">⏹ Stop route</button>
-   <button onclick="findDrone('${esc(x.slot)}')">⌖ Find</button>
+   <button ${dis||!live||x.flying?'disabled':''} onclick="cmd(${jq(x.slot)},'takeoff')">⬆ Take off</button>
+   <button ${dis||!x.flying?'disabled':''} onclick="hover(${jq(x.slot)})">■ Hover</button>
+   <button ${dis||!x.flying?'disabled':''} class="r" onclick="cmd(${jq(x.slot)},'go_home','Return home?')">⌂ Home</button>
+   <button ${dis||!x.flying?'disabled':''} onclick="cmd(${jq(x.slot)},'land','Land where it is now?')">⬇ Land</button>
+   <button ${dis||!live?'disabled':''} class="${picking&&picking.slot===x.slot?'on':''}" onclick="pickSend(${jq(x.slot)})">➤ Send to…</button>
+   <button ${dis?'disabled':''} class="${ed?'on':''}" onclick="editRoute(${jq(x.slot)})">✎ Patrol route</button>
+   <button ${dis||!live||!x.patrol_route?'disabled':''} onclick="flyPatrol(${jq(x.slot)})">▶ Fly patrol</button>
+   <button ${dis||!x.route?'disabled':''} onclick="stopRoute(${jq(x.slot)})">⏹ Stop route</button>
+   <button onclick="findDrone(${jq(x.slot)})">⌖ Find</button>
    <a class="hud-btn" style="min-height:0;padding:4px 8px;font-size:10px" href="/drone-control?drone=${encodeURIComponent(x.slot)}">Open</a>
   </div>${ed?editor(x):''}</div>`}
 function editor(x){return `<div class="fl-ed">Click the map to add stops (drag a stop to move it). <b>${edit.pts.length}</b> stop${edit.pts.length===1?'':'s'} · about <b>${fmtM(routeLen())}</b><br>
@@ -243,6 +244,7 @@ CARD = r"""
 (function(){
 const COL={patrol:'#25c7ff',response:'#ff9f43',watching:'#c18bff',backup:'#ffcf7a',standby:'#ffcf7a',flying:'#e9f8ff',ready:'#26ee89',offline:'#6d8b9d'};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 const fmtM=m=>m==null?'':m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
 let map=null,layer=null,fitted=false;
 function leaflet(){return new Promise(ok=>{if(window.L)return ok();const css=document.createElement('link');css.rel='stylesheet';css.href='/vendor/leaflet/leaflet.css';document.head.appendChild(css);

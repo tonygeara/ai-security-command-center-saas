@@ -29,6 +29,7 @@ BODY = r"""
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 function msg(t,ok){const e=$('daMsg');e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t}
 const KINDS=[
  {k:'dji',t:'DJI (Drone Link app)',d:'DJI drones with a phone and controller running the Drone Link app (Mini, Air, Mavic, Matrice). Each gets a pairing QR code.',tag:'ready'},
@@ -80,7 +81,7 @@ async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'C
 let rtmpPoll=null;
 async function loadRtmp(){clearTimeout(rtmpPoll);if(cur!=='rtmp')return;try{const d=await fetch('/api/setup/drones').then(r=>r.json());const L=$('rtmpList');if(!L)return;
   L.innerHTML=(d.receiver_ready?'':'<p class="muted" style="color:#ffcf7a">The video receiver is not running (is Docker running?).</p>')+((d.drones||[]).map(x=>`<div class="da-found"><div style="display:flex;gap:14px;align-items:center"><div class="da-qr">${x.qr||''}</div><div><b>${esc(x.name)}</b> <span class="muted">${x.online?'● live':'○ waiting for the stream'}</span><div><code>${esc(x.publish_url)}</code></div></div></div>
-   <div class="actions"><button class="hud-btn" onclick="navigator.clipboard.writeText('${esc(x.publish_url)}')">Copy address</button></div></div>`).join('')||'<p class="muted">No drone stream yet.</p>')}catch(e){}
+   <div class="actions"><button class="hud-btn" onclick="navigator.clipboard.writeText(${jq(x.publish_url)})">Copy address</button></div></div>`).join('')||'<p class="muted">No drone stream yet.</p>')}catch(e){}
   rtmpPoll=setTimeout(loadRtmp,5000)}
 async function addRtmp(){if(info.allowed===false){msg(info.message||'The licence’s drone limit is reached.',false);return}
  $('rtmpBtn').disabled=true;msg('Adding a drone stream…');try{const d=await post('/api/setup/drone');msg(d.ok?d.message:(d.error||'Could not add it.'),!!d.ok);loadRtmp();load()}finally{$('rtmpBtn').disabled=false}}
@@ -103,7 +104,7 @@ async function removeMav(slot,label){if(!await uiConfirm('Remove '+label+'? Its 
 async function load(){try{info=await fetch('/api/cloud/can-add-source/drone').then(r=>r.json())}catch(e){info={}}
  $('daUsed').textContent=info.limit!=null?`${info.used??'?'} OF ${info.limit} DRONES`:'';
  try{const m=await fetch('/api/mavlink').then(r=>r.json());
-  $('daMine').innerHTML=m.drones.length?'<h3>MAVLink drones on this PC</h3>'+m.drones.map(x=>`<div class="da-found"><div><b>${esc(x.label)}</b> <span class="muted">${esc(x.model||'waiting for the drone')} · ${esc(x.connection)} · ${x.aircraft_connected?'connected':'not heard yet'}</span></div><div class="actions"><a class="hud-btn" href="/drone-control?drone=${encodeURIComponent(x.drone)}" target="_top">Open</a><button class="hud-btn" onclick="removeMav('${esc(x.drone)}','${esc(x.label)}')">Remove</button></div></div>`).join(''):''}catch(e){}}
+  $('daMine').innerHTML=m.drones.length?'<h3>MAVLink drones on this PC</h3>'+m.drones.map(x=>`<div class="da-found"><div><b>${esc(x.label)}</b> <span class="muted">${esc(x.model||'waiting for the drone')} · ${esc(x.connection)} · ${x.aircraft_connected?'connected':'not heard yet'}</span></div><div class="actions"><a class="hud-btn" href="/drone-control?drone=${encodeURIComponent(x.drone)}" target="_top">Open</a><button class="hud-btn" onclick="removeMav(${jq(x.drone)},${jq(x.label)})">Remove</button></div></div>`).join(''):''}catch(e){}}
 draw();load();const q=new URLSearchParams(location.search).get('kind');if(q&&KINDS.some(x=>x.k===q))pick(q);
 </script>
 """

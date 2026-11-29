@@ -412,6 +412,7 @@ USERS_PAGE = r"""
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 const ROLES={viewer:'Viewer: watch only',operator:'Operator: watch and fly',admin:'Admin: everything'};
 let me='',arm='';
 function umsg(t,ok){const e=$('umsg');e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t}
@@ -422,9 +423,9 @@ async function load(){const d=await call('/api/users','GET');if(!d.ok){umsg(d.er
       ||'<p class="muted">Nobody has signed in here with a portal account yet.</p>'}
   $('firstNote').style.display=d.users.length?'none':'';if(!d.users.length){$('nr').value='admin'}
   $('userList').innerHTML=d.users.map(u=>`<div class="hud-row"><div><b>${esc(u.username)}</b>${u.username===me?' <span class="muted">(you)</span>':''}<div class="muted">${ROLES[u.role]}</div></div>
-    <div class="actions"><select onchange="setRole('${esc(u.username)}',this.value)">${Object.keys(ROLES).map(r=>`<option value="${r}" ${r===u.role?'selected':''}>${r}</option>`).join('')}</select>
-    <button class="hud-btn" onclick="resetPw('${esc(u.username)}')">New password</button>
-    <button class="hud-btn danger" onclick="delUser('${esc(u.username)}',this)">${arm===u.username?'Click again to delete':'Delete'}</button></div></div>`).join('')||'<p class="muted">No users yet.</p>'}
+    <div class="actions"><select onchange="setRole(${jq(u.username)},this.value)">${Object.keys(ROLES).map(r=>`<option value="${r}" ${r===u.role?'selected':''}>${r}</option>`).join('')}</select>
+    <button class="hud-btn" onclick="resetPw(${jq(u.username)})">New password</button>
+    <button class="hud-btn danger" onclick="delUser(${jq(u.username)},this)">${arm===u.username?'Click again to delete':'Delete'}</button></div></div>`).join('')||'<p class="muted">No users yet.</p>'}
 async function addUser(){const first=!$('userList').querySelector('.hud-row');
   const d=await call('/api/users','POST',{username:$('nu').value,password:$('np').value,role:$('nr').value});
   if(!d.ok){umsg(d.error,false);return}$('nu').value=$('np').value='';umsg('User '+d.username+' added.'+(first?' Sign-in is now on.':''),true);if(first)location.reload();else load()}
