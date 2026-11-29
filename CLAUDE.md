@@ -53,6 +53,12 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   released (V11.27.0), but Resend's test sender only reaches the Resend account's own address: verify the website's domain
   in Resend and set `REPORT_FROM_EMAIL` (e.g. `AI Security Command Center <reports@…>`) as a secret of the edge-sync
   function. Until then PCs say "email is not set up yet by your provider". The page-tour list of 28 Nov is otherwise done.
+- Released and approved 29 Nov (PR #79, release `edge-v11.29.1`): Edge **V11.29.1**, bug fixes from a system check:
+  positions are checked everywhere (`_latlon()` in `dashboard.py`, `robots.map_point()`; NaN / Infinity / out of range refused,
+  they slipped past distance limits and made `/api/robots` / `/api/fleet` invalid JSON; `_StrictJSON` provider refuses NaN
+  in requests); robots walk at most 2 km from their placement (`robots.MAX_FROM_PLACE_M`); onclick attributes pass values
+  as `${jq(v)}` (JSON string, HTML-escaped) instead of `'${esc(v)}'`, which broke on names with an apostrophe (10 pages).
+  Tests in `test_ground_robots.py`. Supabase advisors checked: admin functions all check `private.is_super_admin()`.
 - Released and approved 29 Nov (PR #77, release `edge-v11.29.0`): Edge **V11.29.0**: **Spot and Unitree ground robots**
   (`edge/app/robots.py`: `SpotDriver` bosdyn, `UnitreeDriver` unitree_sdk2py Go2/B2, `VirtualDriver`; `Placement` map ↔
   odometry; saved in `ground_robots.json` via `ROBOTS_FILE`, `start_robots()`, `_robot_reconnect_worker`, no-fly zones are
@@ -233,7 +239,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   for 14 days (`organizations.trial_ends_at`), then PCs switch off and refuse sign-in (edge-agent-control v17,
   edge-sync v6, now v7) and the portal only shows `/choose-plan` (Stripe) until a plan is paid; one trial per email
   (`trial_emails`, manage-users v6). Real Stripe payment through `/choose-plan` not yet tested.
-- V11.29.0 approved for Normal clients (29 Nov); doumith is on **Normal**.
+- V11.29.1 approved for Normal clients (29 Nov); doumith is on **Normal**.
 - Gran Canaria tender XP1130/2025 (Lot 4): questions only via the Plataforma (deadline passed 20 Nov); bids close 1 Dec.
 - Before that: Edge **V11.13.1** (21 Nov, release `edge-v11.13.1`; the V11.13.0 build failed on a Windows file-lock test
   and was never published, so V11.13.1 carries it):
@@ -282,7 +288,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   `edge/installer/saas-INSTALL.txt` (published with each release as `Online-INSTALL.txt`) the same; the repo copy
   was synced on main (PR #23) and reaches clients with the next release. There is no on-prem guide in Drive; the
   on-prem one is `edge/installer/onprem-INSTALL.txt`.
-- Features and Capabilities docs current on 29 Nov (V11.29.0 released and approved 29 Nov; 90 features; 31 capabilities, 20
+- Features and Capabilities docs current on 29 Nov (V11.29.1 released and approved 29 Nov; 90 features; 31 capabilities, 20
   improvements; DJI Dock support stays on the improvements list until the first real flight).
 - Decided: SaaS is the main product, on-prem for offline/no-cloud clients. Skipped for now: Phase 4
   (Lebanese plates, Arabic UI, WhatsApp, power-cut handling), the AI narrator.
