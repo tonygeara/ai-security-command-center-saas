@@ -32,8 +32,13 @@ def test_health(client):
 def test_top_bar_and_settings_hub(client):
     html = client.get("/settings").get_data(as_text=True)
     nav = html[html.index('<nav class="hud-nav">'):html.index("</nav>", html.index('<nav class="hud-nav">'))]
-    assert [t for t in ("Dashboard", "Drone", "Virtual drones", "Devices", "Settings") if t in nav] == \
-        ["Dashboard", "Drone", "Virtual drones", "Devices", "Settings"]
+    assert [t for t in ("Dashboard", "Drone", "Devices", "Settings") if t in nav] == ["Dashboard", "Drone", "Devices", "Settings"]
+    assert "Virtual drones" not in nav  # a tab of Drone now (V11.30.0)
+    for page in ("/drone-control", "/drone-grid", "/virtual-drones", "/maps", "/safety"):
+        tabs = client.get(page).get_data(as_text=True)
+        assert '<nav class="drone-tabs">' in tabs and 'href="/virtual-drones"' in tabs, page
+        assert '<span class="ico">✈</span>Drone' in tabs.split('<a href="/drone-control" class="active">')[1][:40] if \
+            '<a href="/drone-control" class="active">' in tabs else False, page
     assert "3D Maps" not in nav and "Flight safety" not in nav and "License" not in nav and "Users" not in nav
     for href in ("/incidents", "/settings/people", "/settings/vehicles", "/license", "/users", "/safety", "/reports"):
         assert f'href="{href}"' in html

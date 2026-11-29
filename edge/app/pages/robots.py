@@ -30,7 +30,7 @@ BODY = r"""
 <div class="rb-list" id="rbList"><div class="muted">Loading…</div></div>
 </div>
 </main>
-<script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script><script src="/edgemarks.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -39,7 +39,7 @@ const map=L.map('rbMap',{maxZoom:21}).setView([20,0],2);
 L.tileLayer('/tiles/sat/{z}/{x}/{y}',{maxZoom:21,maxNativeZoom:19}).addTo(map);
 if(window.addMapSearch)try{addMapSearch(map)}catch(e){}
 const zoneL=L.layerGroup().addTo(map),botL=L.layerGroup().addTo(map),edL=L.layerGroup().addTo(map);
-let R=[],allowed=true,sel=null,pick=null,edit=null,fitted=false,pics={};
+let R=[],allowed=true,sel=null,pick=null,edit=null,fitted=false,pics={},dragging=null;
 function msg(t,ok){const e=$('rbMsg');e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t||''}
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
   const d=await r.json().catch(()=>({}));if(r.status===403&&!d.error)d.error='Only operators and admins can control robots.';return d}
@@ -51,9 +51,17 @@ function draw(){botL.clearLayers();
     if(r.lat==null)return;
     if(r.route){const pts=r.route.points.map(p=>[p.lat,p.lon]);L.polyline(pts.concat(r.route.loop&&pts.length>1?[pts[0]]:[]),{color:'#25c7ff',weight:2,dashArray:'2 6',opacity:.8,interactive:false}).addTo(botL);
       const t=r.route.points[r.route.index];if(t)L.polyline([[r.lat,r.lon],[t.lat,t.lon]],{color:'#25c7ff',weight:2,dashArray:'8 6',interactive:false}).addTo(botL)}
-    const m=L.marker([r.lat,r.lon],{icon:arrow(r.heading,color(r))}).addTo(botL);
+    const m=L.marker([r.lat,r.lon],{icon:arrow(r.heading,color(r)),draggable:allowed&&r.connected,zIndexOffset:500}).addTo(botL);
     m.bindTooltip(`${esc(r.name)} · ${r.battery!=null?r.battery+'%':'–'}`,{permanent:true,direction:'right',offset:[12,0],className:'rb-lbl'});
-    m.on('click',()=>{sel=r.slot;render()})})}
+    m.on('click',()=>{sel=r.slot;render()}).on('dragstart',()=>{dragging=r.slot}).on('dragend',e=>dropRobot(r,e.target.getLatLng()))})}
+// Drag a robot: walk there, or move where the map shows it (virtual: put it there; real: correct a drifted position).
+async function dropRobot(r,ll){const lat=+ll.lat.toFixed(7),lon=+ll.lng.toFixed(7);const virt=r.kind==="virtual";
+  try{const far=Math.round(map.distance([r.lat,r.lon],ll));
+    const how=await uiChoose(virt?`${r.name} (virtual): ${far} m to this spot.`:`${r.name}: ${far} m to this spot.\n\nWalk there (it stands up if sitting; keep the area clear), or correct where the map shows it (the robot does not move; use this when its position has drifted).`,
+      ["Walk there",virt?"Move it there now":"It is really here"],{title:virt?"Virtual robot":"Robot"});
+    if(how===null)return;
+    const d=await post("/api/robots/"+encodeURIComponent(r.slot)+"/command",how===0?{cmd:"goto",lat,lon}:{cmd:"place",lat,lon,heading:r.heading||0});
+    msg(d.ok?d.message:(d.error||"Not done."),!!d.ok)}finally{dragging=null;await load()}}
 function card(r){const sdkNote=!r.connected&&r.error?`<div class="muted" style="color:#ff9ea8">${esc(r.error)}</div>`:'';
   const busy=!allowed?'disabled title="Not included in this licence"':'';
   return `<div class="rb-card ${sel===r.slot?'sel':''}" id="card-${esc(r.slot)}" onclick="sel=${jq(r.slot)};render()"><h4><span>${esc(r.name)} <span class="muted" style="font-weight:normal">${esc(r.kind_name)}${r.model?' '+esc(r.model):''}</span></span>${tag(r)}</h4>
@@ -69,7 +77,7 @@ function card(r){const sdkNote=!r.connected&&r.error?`<div class="muted" style="
     <label style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" id="edLoop" ${edit.loop?'checked':''} onchange="edit.loop=this.checked"> Repeat until stopped</label>
     <div class="rb-btns"><button class="hud-btn primary" onclick="walkPatrol()">▶ Walk it</button><button class="hud-btn" onclick="edit.pts.pop();drawEdit();render()">Undo</button><button class="hud-btn" onclick="edit=null;drawEdit();render()">Cancel</button></div></div>`:''}
   <img class="rb-pic" id="pic-${esc(r.slot)}" alt="Camera picture" style="display:${pics[r.slot]?'block':'none'}"></div>`}
-function render(){draw();const L2=$('rbList');
+function render(){draw();if(window.edgeMarks)edgeMarks(map,R.filter(r=>r.lat!=null).map(r=>({label:'⬣ '+r.name,lat:r.lat,lon:r.lon,color:color(r),zoom:19})));const L2=$('rbList');
   L2.innerHTML=R.length?R.map(card).join(''):'<div class="muted">No robot yet. Add one in Devices → Robots (Spot, Unitree Go2 / B2 or a virtual robot to try it).</div>';
   Object.keys(pics).forEach(s=>{const im=$('pic-'+s);if(im)im.src=pics[s]})}
 async function load(){let d;try{d=await fetch('/api/robots',{cache:'no-store'}).then(r=>r.json())}catch(e){$('rbState').innerHTML='<i class="dot bad"></i>PC NOT ANSWERING';return}
@@ -77,7 +85,7 @@ async function load(){let d;try{d=await fetch('/api/robots',{cache:'no-store'}).
   $('rbState').innerHTML=`<i class="dot ${on?'good':'warn'}"></i>${on} OF ${R.length} CONNECTED`;
   if(!fitted){const pts=R.filter(r=>r.lat!=null).map(r=>[r.lat,r.lon]);if(pts.length){fitted=true;map.fitBounds(L.latLngBounds(pts).pad(0.6),{maxZoom:19})}
     else{const f=window.mapFocus&&mapFocus.get&&mapFocus.get();if(f){fitted=true;map.setView([f.lat,f.lon],17)}}}
-  const focused=document.activeElement&&['INPUT','SELECT'].includes(document.activeElement.tagName);if(!focused)render()}
+  const focused=document.activeElement&&['INPUT','SELECT'].includes(document.activeElement.tagName);if(!focused&&!dragging)render()}
 fetch('/api/fleet').then(r=>r.json()).then(d=>(d.nofly||[]).forEach(z=>L.polygon(z.points.map(p=>[p.lat,p.lon]),{color:'#ff4d6a',weight:1.5,fillOpacity:.15,interactive:false}).addTo(zoneL))).catch(()=>{});
 async function cmd(slot,c,extra){const d=await post('/api/robots/'+encodeURIComponent(slot)+'/command',{cmd:c,...(extra||{})});msg(d.ok?d.message:(d.error||'Not done.'),!!d.ok);load();return d}
 async function cut(slot){const r=R.find(x=>x.slot===slot);if(!await uiConfirm(`E-STOP ${r?r.name:''}: its motors stop at once and it may drop where it stands. Use only in an emergency.`,{title:'E-Stop',ok:'Stop the motors',danger:true}))return;cmd(slot,'cut')}

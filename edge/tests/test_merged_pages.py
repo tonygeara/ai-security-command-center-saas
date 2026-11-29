@@ -59,3 +59,21 @@ def test_licence_page_wording_and_online_licence(d, client, monkeypatch):
             d.cloud_state.update(saved)
     import licensing
     assert licensing.verify({"nope": 1})[1] == "Not a licence file."
+
+
+def test_dashboard_shows_connected_devices_and_drone_tabs(client):
+    """V11.30.0: the Cameras & drones panel is gone, the Fleet card lists every connected device (with chips at the map's
+    edge for those out of view), Virtual drones is a tab of Drone, and the Devices tabs list what can be added."""
+    dash = client.get("/").get_data(as_text=True)
+    assert 'id="multiGridPanel"' not in dash and "FLEET · CONNECTED DEVICES" in dash and 'id="addDeviceBtn"' in dash
+    assert "x.drone_connected || x.phone_connected" in dash  # the drone feed shows connected drones only
+    f = client.get("/api/fleet").get_json()
+    assert isinstance(f["cameras"], list) and isinstance(f["robots_unplaced"], list)
+    js = client.get("/edgemarks.js").get_data(as_text=True)
+    assert "window.edgeMarks" in js
+    for page in ("/fleet", "/robots"):
+        assert '<script src="/edgemarks.js"></script>' in client.get(page).get_data(as_text=True)
+    assert "function dropRobot(" in client.get("/robots").get_data(as_text=True)
+    assert "function dropRobot(" in client.get("/fleet").get_data(as_text=True)
+    wiz = client.get("/setup/add").get_data(as_text=True)
+    assert wiz.count('<span class="wz-tip">') == 5 and "Boston Dynamics Spot (Spot SDK)" in wiz and "Hanwha / Wisenet / Samsung" in wiz
