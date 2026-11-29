@@ -187,7 +187,7 @@ TELEGRAM_DEFAULTS = {
 }
 
 PORT = int(os.environ.get("AI_SECURITY_PORT", "8080"))
-APP_VERSION = "V11.29.1"
+APP_VERSION = "V11.30.0"
 
 DISPLAY_SECONDS = 7
 SPEECH_COOLDOWN = 300
@@ -2401,7 +2401,7 @@ import virtual_drone
 from virtual_drone import VirtualDrone  # noqa: E402
 import satview as satellite_mod
 import dronedetect as dronedetect_mod
-import pages.satellite, pages.detector, pages.dialogs, pages.drone_control, pages.drone_grid, pages.virtual_drones, pages.drone_add, pages.fleet, pages.device_wizard, pages.maps, pages.safety, pages.live4d, pages.mapsearch, pages.coverage, pages.alarms, pages.replay, pages.reports, pages.robot_add, pages.robots, pages.dock_setup  # noqa: E401
+import pages.satellite, pages.detector, pages.dialogs, pages.drone_control, pages.drone_grid, pages.virtual_drones, pages.drone_add, pages.fleet, pages.device_wizard, pages.maps, pages.safety, pages.live4d, pages.mapsearch, pages.coverage, pages.alarms, pages.replay, pages.reports, pages.robot_add, pages.robots, pages.dock_setup, pages.edgemarks  # noqa: E401
 import users as user_accounts
 import web_access
 import web_records
@@ -3891,14 +3891,36 @@ HUD_NAV_ITEMS = [
     ("robots", "/robots", "⬣", "Robots"),
     ("drone", "/drone-control", "✈", "Drone"),
     ("detector", "/drone-detector", "⌖", "Detector drones"),
-    ("virtual", "/virtual-drones", "◇", "Virtual drones"),
     ("devices", "/setup/add", "＋", "Devices"),
     ("settings", "/settings", "⚙", "Settings"),
 ]
 # Pages reached from inside a tab light up that tab: 3D maps and flight safety from Drone; events, people,
 # vehicles, licence and users from Settings.
-NAV_ALIAS = {"robot-add": "drone", "reports": "settings", "maps": "drone", "safety": "drone", "license": "settings", "users": "settings",
+NAV_ALIAS = {"virtual": "drone", "drone_grid": "drone", "robot-add": "drone", "reports": "settings", "maps": "drone", "safety": "drone", "license": "settings", "users": "settings",
              "events": "settings", "people": "settings", "vehicles": "settings"}
+
+
+# The Drone tab's own tabs, shown under the top bar on each of these pages.
+DRONE_TABS = [
+    ("drone", "/drone-control", "✈", "Drone control"),
+    ("drone_grid", "/drone-grid", "▦", "Grid view"),
+    ("virtual", "/virtual-drones", "◇", "Virtual drones"),
+    ("maps", "/maps", "▲", "3D maps"),
+    ("safety", "/safety", "⚠", "Flight safety"),
+]
+
+
+def drone_tabs(active):
+    if active not in {k for k, *_ in DRONE_TABS}:
+        return ""
+    links = "".join(f'<a href="{href}" class="{"on" if key == active else ""}"><span>{ico}</span>{label}</a>'
+                    for key, href, ico, label in DRONE_TABS)
+    return ('<style>.drone-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;background:#03101a;'
+            'border-bottom:1px solid #12405a;padding:0 18px}.drone-tabs a{display:flex;align-items:center;gap:7px;'
+            'padding:9px 14px;color:#6d8b9d;text-decoration:none;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;'
+            'white-space:nowrap;border-bottom:2px solid transparent}.drone-tabs a span{color:#2f7fa3;font-size:12px}'
+            '.drone-tabs a:hover{color:#bfefff}.drone-tabs a.on{color:#5bd9ff;border-bottom-color:#36cfff}</style>'
+            f'<nav class="drone-tabs">{links}</nav>')
 
 
 # Shown at the top right of every page: the version and the edition (online / on-prem).
@@ -3906,6 +3928,7 @@ VERSION_LABEL = f"{APP_VERSION} · {'ON-PREM' if edition.EDITION == 'onprem' els
 
 
 def hud_topbar(active="", nav=True):
+    raw_active = active
     active = NAV_ALIAS.get(active, active)
     active_attr = ' class="active"'
     links = "".join(
@@ -3922,6 +3945,7 @@ def hud_topbar(active="", nav=True):
         '</header>'
         '<script>(function(){const c=document.getElementById("hudClock");'
         'const t=()=>{c.textContent=new Date().toLocaleTimeString()};t();setInterval(t,1000)})()</script>'
+        + (drone_tabs(raw_active) if nav else "")
     )
 
 
@@ -7059,7 +7083,7 @@ def drone_grid_page():
     return DRONE_GRID_PAGE
 
 
-DRONE_GRID_PAGE = hud_page("Drone Grid", pages.drone_grid.BODY, active="drone")
+DRONE_GRID_PAGE = hud_page("Drone Grid", pages.drone_grid.BODY, active="drone_grid")
 _body_end = DRONE_GRID_PAGE.rfind("</body>")
 DRONE_GRID_PAGE = DRONE_GRID_PAGE[:_body_end] + LIVE_PLAYER_HTML + DRONE_GRID_PAGE[_body_end:]
 
@@ -7204,8 +7228,35 @@ def api_fleet():
     return jsonify({"ok": True, "drones": drones, "docks": docks, "centre": list(centre) if centre else None,
                     "patrol_on": patrol_mode_on(), "allowed": drone_control_allowed(), "detectors": _fleet_detectors(),
                     "robots": [r for r in robot_list() if r["lat"] is not None],
+                    "robots_unplaced": [{"slot": r["slot"], "name": r["name"], "connected": r["connected"]}
+                                        for r in robot_list() if r["lat"] is None],
+                    "cameras": _fleet_cameras(),
                     "intruders": [{"label": t["label"], "lat": t["lat"], "lon": t["lon"]} for t in intercepts],
                     "nofly": [{"name": z["name"], "points": z["points"]} for z in nofly_zones()]})
+
+
+_cam_status_cache = {"t": 0.0, "items": []}
+
+
+def _fleet_cameras():
+    """Cameras (not drones) with whether they are sending a picture now and where they are on the map (Drone page →
+    camera positions), for the Dashboard's Fleet card. Frigate is asked at most every 10 s."""
+    now = time.time()
+    if now - _cam_status_cache["t"] > 10:
+        try:
+            stats = requests.get(f"{FRIGATE_API_URL}/api/stats", timeout=1.5).json().get("cameras") or {}
+        except Exception:  # noqa: BLE001
+            stats = {}
+        locs = load_response_settings()["camera_locations"]
+        items = []
+        for name in _frigate_camera_names():
+            if _is_drone_name(name):
+                continue
+            loc = locs.get(name) or {}
+            items.append({"name": name, "online": float((stats.get(name) or {}).get("camera_fps") or 0) > 0 and name not in over_limit_sources,
+                          "lat": loc.get("lat"), "lon": loc.get("lon")})
+        _cam_status_cache.update(t=now, items=items)
+    return _cam_status_cache["items"]
 
 
 def _fleet_detectors():
@@ -10375,6 +10426,11 @@ def api_geocode():
 @app.route("/mapsearch.js")
 def mapsearch_js():
     return Response(pages.mapsearch.JS, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.route("/edgemarks.js")
+def edgemarks_js():
+    return Response(pages.edgemarks.JS, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.route("/live4d.js")

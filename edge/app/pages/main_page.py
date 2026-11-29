@@ -3310,10 +3310,13 @@ FRONT CAMERA • FACE AI • LPR AI
         let d;
         try { d = await fetch("/api/drone/links", {cache: "no-store"}).then(r => r.json()); } catch (e) { return; }
         if (!d.ok) return;
-        const seen = new Set(d.drones.map(x => x.drone));
+        // Only connected drones are shown (the phone/link or the drone itself answering); the panel hides when none is.
+        const live = d.drones.filter(x => x.drone_connected || x.phone_connected);
+        const seen = new Set(live.map(x => x.drone));
+        grid.closest(".panel").style.display = live.length ? "" : "none";
         // The first drone keeps its fixed tile; it is only hidden when other drones exist without it.
-        primary.classList.toggle("gone", !seen.has("drone") && d.drones.length > 0);
-        for (const x of d.drones) {
+        primary.classList.toggle("gone", !seen.has("drone") && live.length > 0);
+        for (const x of live) {
             if (!tiles[x.drone]) { tiles[x.drone] = tileFor(x); grid.appendChild(tiles[x.drone]); }
             paint(tiles[x.drone], x);
         }
@@ -3360,19 +3363,6 @@ FRONT CAMERA • FACE AI • LPR AI
 .grid-actions code{color:#2eef88;font-size:11px;word-break:break-all}
 </style>
 <!--FLEET_CARD-->
-<div class="panel" style="margin-top:9px;" id="multiGridPanel">
-<div class="panel-head">
-<div class="panel-title">▦ CAMERAS &amp; DRONES</div>
-<div class="live" id="multiGridCount">—</div>
-</div>
-<div id="multiGrid" class="multi-grid"></div>
-<div class="grid-actions">
-<button type="button" class="history-action-button" onclick="location.href='/setup/camera'">+ ADD CAMERA</button>
-<button type="button" class="history-action-button" id="addDroneBtn">+ ADD DRONE</button>
-<button type="button" class="history-action-button" id="addRobotBtn" onclick="location.href='/robot-add'">+ ADD ROBOT</button>
-<span id="addDroneMsg" style="font-size:10px;color:#9edfff"></span>
-</div>
-</div>
 <script>
 (function () {
     const grid = document.getElementById("multiGrid");
@@ -3501,6 +3491,8 @@ FRONT CAMERA • FACE AI • LPR AI
             }
         }
         droneSources = all.filter(c => c.kind === "drone").map(c => c.name);
+        // The cameras & drones grid was removed (V11.30.0): connected devices are listed in the Fleet card.
+        if (!grid) return;
         // The main camera has its own panel and every drone is in the drone feed; the grid shows the other cameras.
         const extra = all.filter(c => !c.primary && c.kind !== "drone");
         count.textContent = all.filter(c => c.online).length + " / " + all.length + " ONLINE";
@@ -3521,7 +3513,7 @@ FRONT CAMERA • FACE AI • LPR AI
     }
 
     // One list for every kind of drone (DJI, PX4, ArduPilot, DJI Fly live stream, docks, virtual…).
-    document.getElementById("addDroneBtn").addEventListener("click", () => { location.href = "/drone-add"; });
+    document.getElementById("addDroneBtn")?.addEventListener("click", () => { location.href = "/drone-add"; });
 
     refresh();
     setInterval(refresh, 10000);

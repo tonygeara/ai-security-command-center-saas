@@ -2,6 +2,13 @@
 BODY = r"""
 <style>
 .wz-tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.wz-tab{position:relative}
+.wz-tip{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:50;width:max(100%,300px);max-width:360px;padding:10px 12px;text-align:left;
+ background:#03101a;border:1px solid #1d6a91;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.6);color:#a8c7d7;font-size:11px;line-height:1.5;letter-spacing:0;text-transform:none;font-weight:normal;cursor:default}
+.wz-tab:last-child .wz-tip,.wz-tab:nth-last-child(2) .wz-tip{left:auto;right:0}
+.wz-tab:hover .wz-tip,.wz-tab:focus-visible .wz-tip{display:block}
+.wz-tip em{display:block;font-style:normal;color:#5bd9ff;font-size:9px;letter-spacing:1.3px;margin:6px 0 2px}.wz-tip em:first-child{margin-top:0}
+.wz-tip i{font-style:normal;color:#6d8b9d}
 .wz-tab{flex:1;min-width:150px;text-align:left;padding:14px 16px;cursor:pointer;background:#04111b;border:1px solid #0a5480;border-radius:6px;color:#a8c7d7;font-family:inherit}
 .wz-tab b{display:block;color:#5bd9ff;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px}
 .wz-tab span{font-size:12px;color:#6d8b9d}
@@ -38,11 +45,20 @@ BODY = r"""
 <div id="usage" class="muted"></div></div>
 
 <div class="wz-tabs">
-<button class="wz-tab on" id="tabCam" onclick="mode('cam')"><b>▣ Cameras</b><span>IP / CCTV camera or NVR channel</span></button>
-<button class="wz-tab" id="tabRec" onclick="mode('rec')"><b>📼 Recorders</b><span>Whole NVR / DVR in one step</span></button>
-<button class="wz-tab" id="tabDrone" onclick="mode('drone')"><b>✈ Drones</b><span>DJI, PX4, ArduPilot, virtual…</span></button>
-<button class="wz-tab" id="tabDock" onclick="mode('dock')"><b>🛬 Docks</b><span>DJI Dock 2, 3 and 4 setup</span></button>
-<button class="wz-tab" id="tabRobot" onclick="mode('robot')"><b>⬣ Robots</b><span>Spot, Unitree, virtual and more</span></button>
+<button class="wz-tab on" id="tabCam" onclick="mode('cam')"><b>▣ Cameras</b><span>IP / CCTV camera or NVR channel</span><span class="wz-tip"><em>READY</em>IP / CCTV cameras of Hikvision, HiLook, Annke, Dahua, Imou, Amcrest, Lorex, Reolink, TP-Link Tapo / VIGI, Uniview (UNV), EZVIZ, Axis and Hanwha / Wisenet / Samsung.
+<em>ALSO</em>Any other IP camera with an RTSP stream (most ONVIF cameras), or one channel of an NVR / DVR.
+<em>NOT USUALLY</em><i>Cloud-only cameras with no RTSP stream (for example Ring, Nest, Arlo, Blink).</i></span></button>
+<button class="wz-tab" id="tabRec" onclick="mode('rec')"><b>📼 Recorders</b><span>Whole NVR / DVR in one step</span><span class="wz-tip"><em>READY</em>Whole NVR / DVR recorders of Hikvision, Dahua, Reolink, Uniview and EZVIZ: every channel added in one step.
+<em>ALSO</em>Other recorders that give RTSP streams: choose “Not sure: detect automatically”.</span></button>
+<button class="wz-tab" id="tabDrone" onclick="mode('drone')"><b>✈ Drones</b><span>DJI, PX4, ArduPilot, virtual…</span><span class="wz-tip"><em>READY</em>DJI drones through the Drone Link app (Mini, Air, Mavic, Matrice); any DJI drone's video through the DJI Fly live stream; PX4, ArduPilot and other MAVLink / MAVSDK drones; virtual drones.
+<em>ON REQUEST</em>Azur Drones, Asylon, Nightingale Security, Percepto, Sunflower Labs, Autel, FlytBase, ROS 2.
+<em>AUTO-DETECT</em>Others: finds MAVLink drones on the network.</span></button>
+<button class="wz-tab" id="tabDock" onclick="mode('dock')"><b>🛬 Docks</b><span>DJI Dock 2, 3 and 4 setup</span><span class="wz-tip"><em>READY</em>DJI Dock 2 (Matrice 3D / 3TD), Dock 3 (Matrice 4D / 4TD) and Dock 4 (Matrice 5TD, through its O4 Ground Station), connected through DJI Cloud API. Needs the DJI Docks licence feature; set up by an admin.
+<em>ALSO</em>Simulated Dock 3 and Dock 4 to try it.
+<em>ON REQUEST</em>Other docks (Autel EVO Nest, FlytBase) under Drones.</span></button>
+<button class="wz-tab" id="tabRobot" onclick="mode('robot')"><b>⬣ Robots</b><span>Spot, Unitree, virtual and more</span><span class="wz-tip"><em>READY</em>Boston Dynamics Spot (Spot SDK), Unitree Go2 and B2 (Unitree SDK 2), virtual robots.
+<em>ON REQUEST</em>ANYbotics ANYmal, Ghost Robotics Vision 60, DEEP Robotics, Unitree G1 / H1, Agility Digit, UBTECH Walker S, Knightscope, Cobalt, SMP Robotics, Ascento, Aethon TUG, Diligent Moxi, temi, OhmniLabs, ROS 2 robots, ArduPilot / PX4 rovers and boats.
+<em>AUTO-DETECT</em>Others: finds ROS 2, MAVLink and known robots on the network.</span></button>
 </div>
 
 <iframe id="droneFrame" class="wz-hidden" data-src="/drone-add?embed=1" title="Add a drone" style="width:100%;height:900px;border:0"></iframe>

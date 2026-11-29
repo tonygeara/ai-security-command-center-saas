@@ -74,7 +74,7 @@ def test_add_robot_page_list_requests_and_permissions(d, client, monkeypatch):
     html = client.get("/robot-add").get_data(as_text=True)
     assert "Add a robot" in html and "function scan()" in html and "Connect this robot" in html
     assert "location.href='/robot-add'" in client.get("/drone-control").get_data(as_text=True)
-    assert 'id="addRobotBtn"' in client.get("/").get_data(as_text=True)
+    assert 'id="addDeviceBtn"' in client.get("/").get_data(as_text=True)  # the Fleet card's + Add device (V11.30.0)
     import users
     assert not users.allowed("operator", "POST", "/api/robot/scan") and not users.allowed("operator", "POST", "/api/robot/integration-request")
     assert users.allowed("viewer", "GET", "/api/robot/kinds")
