@@ -6,7 +6,8 @@ def test_one_add_a_drone_list(client):
     add = client.get("/drone-add").get_data(as_text=True)
     assert "k:'rtmp',t:'DJI Fly live stream (video only)'" in add and "async function addRtmp" in add and "/api/setup/drones" in add
     wiz = client.get("/setup/add").get_data(as_text=True)
-    assert "location.href='/drone-add'" in wiz and 'id="dronePanel"' not in wiz and "location.replace('/drone-add?kind=rtmp')" in wiz
+    # Devices → Drones shows the Add a drone list in the tab; an old "#drone" link opens it at DJI Fly live stream.
+    assert 'data-src="/drone-add?embed=1"' in wiz and 'id="dronePanel"' not in wiz and "'/drone-add?embed=1&kind=rtmp'" in wiz
     dash = client.get("/").get_data(as_text=True)
     assert 'location.href = "/drone-add"' in dash and 'fetch("/api/setup/drone", {method: "POST"})' not in dash
 
