@@ -43,7 +43,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   repo copies identical to what is deployed (`supabase/functions/*/license.ts` copies must match).
 - Run the edge tests before merging: `edge/tests` (pytest, ~12 minutes; on Linux stub `winsound`).
 
-## Where we left off (28 November 2026)
+## Where we left off (29 November 2026)
 
 - **TO PUT BACK: the drones' 500 m distance-from-home limit**, switched off for now on the owner's request (23 Nov,
   V11.19.0): `DRONE_LIMITS["max_distance_m"] = None` in `edge/app/dashboard.py` (set it back to 500; checks, the Drone
@@ -53,6 +53,17 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   released (V11.27.0), but Resend's test sender only reaches the Resend account's own address: verify the website's domain
   in Resend and set `REPORT_FROM_EMAIL` (e.g. `AI Security Command Center <reports@…>`) as a secret of the edge-sync
   function. Until then PCs say "email is not set up yet by your provider". The page-tour list of 28 Nov is otherwise done.
+- Released and approved 29 Nov (PR #75, release `edge-v11.28.0`): Edge **V11.28.0**: **Add Robot** (`/robot-add`,
+  `pages/robot_add.py`; "+ Add robot" next to "+ Add drone" on the Drone page and the Dashboard). `ROBOT_KINDS` in
+  `dashboard.py` (18 robots in groups: robot dogs Spot / ANYmal / Unitree Go2-B2 / Ghost Vision 60 / DEEP Robotics;
+  humanoids Unitree G1-H1 / Digit / Walker S; security Knightscope / Cobalt / SMP / Ascento; hospital and service TUG /
+  Moxi / temi / Ohmni; open ROS 2 robot and ArduPilot/PX4 rover/boat), all **on request** (`/api/robot/integration-request`
+  → demo-request function; kept in `robot_requests.json`, `/api/robot/requests`). Robots are not driven by the system yet
+  (a "ground robot" type would be next: Spot SDK or Unitree SDK 2 / ROS 2). **Others** (`/api/robot/scan`,
+  `edge/app/robotscan.py`, listen-only ~6 s): ROS 2 / DDS SPDP on 239.255.0.1:7400 (`parse_rtps`: vendor, participant name),
+  MAVLink ground vehicles (`mavlink_bridge.VEHICLES` 10–12), and a TCP knock at makers' usual addresses (Spot
+  192.168.80.3 / 10.0.0.3:443, Unitree 192.168.123.161 / 192.168.12.1:22 with an SSH greeting), dropped when control
+  addresses that can't exist answer (networks that accept everything). Admins search and request. Tests `test_robots.py`.
 - Released and approved 28 Nov (PRs #73, #71 closed and reopened as #73; release `edge-v11.27.0`): Edge **V11.27.0**:
   **reports by email** (Settings → Reports → Email, online PCs paired with the portal): `reports.py` `email: {on, to[]}`;
   `report_email_available()`, `_edge_sync()`, `send_report_email()` in `deliver_report()` (problems in the reply, Drone page
@@ -210,7 +221,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   for 14 days (`organizations.trial_ends_at`), then PCs switch off and refuse sign-in (edge-agent-control v17,
   edge-sync v6, now v7) and the portal only shows `/choose-plan` (Stripe) until a plan is paid; one trial per email
   (`trial_emails`, manage-users v6). Real Stripe payment through `/choose-plan` not yet tested.
-- V11.27.0 approved for Normal clients (28 Nov); doumith is on **Normal**.
+- V11.28.0 approved for Normal clients (29 Nov); doumith is on **Normal**.
 - Gran Canaria tender XP1130/2025 (Lot 4): questions only via the Plataforma (deadline passed 20 Nov); bids close 1 Dec.
 - Before that: Edge **V11.13.1** (21 Nov, release `edge-v11.13.1`; the V11.13.0 build failed on a Windows file-lock test
   and was never published, so V11.13.1 carries it):
@@ -259,7 +270,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   `edge/installer/saas-INSTALL.txt` (published with each release as `Online-INSTALL.txt`) the same; the repo copy
   was synced on main (PR #23) and reaches clients with the next release. There is no on-prem guide in Drive; the
   on-prem one is `edge/installer/onprem-INSTALL.txt`.
-- Features and Capabilities docs current on 28 Nov (V11.27.0 released and approved 28 Nov; 90 features; 31 capabilities, 20
+- Features and Capabilities docs current on 29 Nov (V11.28.0 released and approved 29 Nov; 90 features; 31 capabilities, 20
   improvements; DJI Dock support stays on the improvements list until the first real flight).
 - Decided: SaaS is the main product, on-prem for offline/no-cloud clients. Skipped for now: Phase 4
   (Lebanese plates, Arabic UI, WhatsApp, power-cut handling), the AI narrator.
