@@ -65,8 +65,8 @@ function pick(k){cur=k;draw();msg('');const f=$('daForm');const x=KINDS.find(y=>
  else if(k==='px4')f.innerHTML=mavForm('PX4 drone','In QGroundControl or the companion computer, send MAVLink to this PC’s address. The drone flies routes in Hold/Position modes; keyboard and gamepad flying is not available for PX4 yet.');
  else if(k==='ardupilot')f.innerHTML=mavForm('ArduPilot drone','In Mission Planner or on the companion computer (mavlink-router, MAVProxy), send MAVLink to this PC’s address. The PC flies it in GUIDED mode.');
  else if(k==='mavsdk')f.innerHTML=mavForm('MAVLink drone','Any autopilot that speaks MAVLink 2 with the common command set (take-off, reposition, return to launch, land).');
- else if(k==='dock'){f.innerHTML=`<h3>DJI Dock</h3><div class="muted">Docks are registered on the Drone page under <b>DJI Docks</b> (admins). They need the DJI Docks licence feature.</div><div class="actions" style="margin-top:10px"><a class="hud-btn primary" href="/drone-control#docks">Open DJI Docks</a></div>`}
- else if(k==='virtual'){f.innerHTML=`<h3>Virtual drone</h3><div class="muted">Choose its start point on the map in the Virtual drones tab.</div><div class="actions" style="margin-top:10px"><a class="hud-btn primary" href="/virtual-drones">Open Virtual drones</a></div>`}
+ else if(k==='dock'){f.innerHTML=`<h3>DJI Dock</h3><div class="muted">Docks are registered on the Drone page under <b>DJI Docks</b> (admins). They need the DJI Docks licence feature.</div><div class="actions" style="margin-top:10px"><a class="hud-btn primary" href="/drone-control#docks" target="_top">Open DJI Docks</a></div>`}
+ else if(k==='virtual'){f.innerHTML=`<h3>Virtual drone</h3><div class="muted">Choose its start point on the map in the Virtual drones tab.</div><div class="actions" style="margin-top:10px"><a class="hud-btn primary" href="/virtual-drones" target="_top">Open Virtual drones</a></div>`}
  else if(k==='others'){f.innerHTML=`<h3>Find a drone on the network</h3><div class="muted">Switch the drone on and make sure its radio or companion computer sends MAVLink to this PC (UDP ports 14550, 14540, 14551 or 14560). The PC listens for about 6 seconds.</div>
   <div class="actions" style="margin-top:10px"><button class="hud-btn primary" id="scanBtn" onclick="scan()">Search now</button></div><div id="found"></div>
   <div class="muted" style="margin-top:10px">Nothing found, or a drone that doesn’t use MAVLink? <a href="#" onclick="pick('other');return false">Ask us to connect it</a>.</div>`}
@@ -85,10 +85,10 @@ async function loadRtmp(){clearTimeout(rtmpPoll);if(cur!=='rtmp')return;try{cons
 async function addRtmp(){if(info.allowed===false){msg(info.message||'The licence’s drone limit is reached.',false);return}
  $('rtmpBtn').disabled=true;msg('Adding a drone stream…');try{const d=await post('/api/setup/drone');msg(d.ok?d.message:(d.error||'Could not add it.'),!!d.ok);loadRtmp();load()}finally{$('rtmpBtn').disabled=false}}
 async function addDji(){if(info.allowed===false){msg(info.message||'The licence’s drone limit is reached.',false);return}
- const d=await post('/api/drone/add');if(d.ok)location.href='/drone-control?drone='+encodeURIComponent(d.name);else msg(d.error||'Could not add a drone.',false)}
+ const d=await post('/api/drone/add');if(d.ok)(window.top||window).location.href='/drone-control?drone='+encodeURIComponent(d.name);else msg(d.error||'Could not add a drone.',false)}
 async function addMav(conn,name){conn=conn||$('mConn').value.trim();name=name??($('mName')?$('mName').value.trim():'');
  msg('Adding…');const d=await post('/api/mavlink',{connection:conn,name});
- if(d.ok){msg(d.label+' added. Waiting for it to connect…',true);setTimeout(()=>location.href='/drone-control?drone='+encodeURIComponent(d.drone),1500)}else msg(d.error||'Could not add the drone.',false)}
+ if(d.ok){msg(d.label+' added. Waiting for it to connect…',true);setTimeout(()=>(window.top||window).location.href='/drone-control?drone='+encodeURIComponent(d.drone),1500)}else msg(d.error||'Could not add the drone.',false)}
 async function scan(){const b=$('scanBtn');b.disabled=true;b.textContent='Searching…';$('found').innerHTML='';
  const d=await post('/api/mavlink/scan');b.disabled=false;b.textContent='Search again';
  if(!d.ok){msg(d.error||'Search failed.',false);return}
@@ -103,7 +103,7 @@ async function removeMav(slot,label){if(!await uiConfirm('Remove '+label+'? Its 
 async function load(){try{info=await fetch('/api/cloud/can-add-source/drone').then(r=>r.json())}catch(e){info={}}
  $('daUsed').textContent=info.limit!=null?`${info.used??'?'} OF ${info.limit} DRONES`:'';
  try{const m=await fetch('/api/mavlink').then(r=>r.json());
-  $('daMine').innerHTML=m.drones.length?'<h3>MAVLink drones on this PC</h3>'+m.drones.map(x=>`<div class="da-found"><div><b>${esc(x.label)}</b> <span class="muted">${esc(x.model||'waiting for the drone')} · ${esc(x.connection)} · ${x.aircraft_connected?'connected':'not heard yet'}</span></div><div class="actions"><a class="hud-btn" href="/drone-control?drone=${encodeURIComponent(x.drone)}">Open</a><button class="hud-btn" onclick="removeMav('${esc(x.drone)}','${esc(x.label)}')">Remove</button></div></div>`).join(''):''}catch(e){}}
+  $('daMine').innerHTML=m.drones.length?'<h3>MAVLink drones on this PC</h3>'+m.drones.map(x=>`<div class="da-found"><div><b>${esc(x.label)}</b> <span class="muted">${esc(x.model||'waiting for the drone')} · ${esc(x.connection)} · ${x.aircraft_connected?'connected':'not heard yet'}</span></div><div class="actions"><a class="hud-btn" href="/drone-control?drone=${encodeURIComponent(x.drone)}" target="_top">Open</a><button class="hud-btn" onclick="removeMav('${esc(x.drone)}','${esc(x.label)}')">Remove</button></div></div>`).join(''):''}catch(e){}}
 draw();load();const q=new URLSearchParams(location.search).get('kind');if(q&&KINDS.some(x=>x.k===q))pick(q);
 </script>
 """

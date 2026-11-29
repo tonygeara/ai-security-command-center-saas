@@ -18,6 +18,14 @@ $python = Join-Path $Venv 'Scripts\python.exe'
 & $python -m pip install --quiet --upgrade pip
 & $python -m pip install --quiet -r (Join-Path $Edge 'requirements.txt') 'pyinstaller>=6.10,<7'
 if ($LASTEXITCODE) { throw 'Dependency install failed' }
+# Optional robot SDKs (Spot, Unitree): a failure here only means those robots can't connect, so the build goes on.
+& $python -m pip install --quiet -r (Join-Path $Edge 'requirements-robots.txt')
+if ($LASTEXITCODE) { Write-Warning 'Robot SDKs (bosdyn-client, cyclonedds) not installed: Spot / Unitree robots will not connect.' }
+else {
+    & $python -m pip install --quiet 'unitree_sdk2py @ git+https://github.com/unitreerobotics/unitree_sdk2_python.git'
+    if ($LASTEXITCODE) { Write-Warning 'unitree_sdk2py not installed: Unitree robots will not connect.' }
+}
+$global:LASTEXITCODE = 0
 
 # Syntax check before packaging.
 & $python -m py_compile (Join-Path $Edge 'app\launcher.pyw') (Join-Path $Edge 'app\dashboard.py')
