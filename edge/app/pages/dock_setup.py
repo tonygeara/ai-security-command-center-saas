@@ -44,6 +44,7 @@ BODY = r"""
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 function msg(t,ok){const e=$('dsMsg');e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t||''}
 async function post(url,body,method){const r=await fetch(url,{method:method||'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
   const d=await r.json().catch(()=>({}));if(r.status===403&&!d.error)d.error='Only admins set up docks.';return d}
@@ -53,9 +54,9 @@ async function loadDocks(){const d=await fetch('/api/docks',{cache:'no-store'}).
   $('dsState').textContent=(!d.allowed?'NOT LICENSED':d.broker.connected?'BROKER READY':d.broker.running?'BROKER STARTING':'BROKER OFF')+(d.allowed&&d.limit!=null?` · ${d.used} OF ${d.limit} DOCK${d.limit===1?'':'S'}`:'');
   const typing=document.activeElement&&document.activeElement.id&&document.activeElement.id.startsWith('dsName_');
   if(!typing)$('dsFound').innerHTML=(d.found||[]).length?'<b style="color:#5bd9ff;font-size:11px;letter-spacing:1px">FOUND (NOT REGISTERED YET)</b>'+d.found.map(x=>`<div class="ds-dock"><div><b>${esc(x.model||'Dock')}</b> <span class="muted">${esc(x.sn)}${x.simulated?' · simulated':''}</span></div>
-    <span><input id="dsName_${esc(x.sn)}" placeholder="Name, e.g. Roof dock"> <button class="hud-btn primary" onclick="register('${esc(x.sn)}')" ${full&&!x.simulated?'disabled title="The licence\'s dock count is used up"':''}>Register</button></span></div>`).join(''):'';
+    <span><input id="dsName_${esc(x.sn)}" placeholder="Name, e.g. Roof dock"> <button class="hud-btn primary" onclick="register(${jq(x.sn)})" ${full&&!x.simulated?'disabled title="The licence\'s dock count is used up"':''}>Register</button></span></div>`).join(''):'';
   $('dsDocks').innerHTML=(d.docks||[]).length?'<b style="color:#5bd9ff;font-size:11px;letter-spacing:1px;display:block;margin-top:10px">REGISTERED</b>'+d.docks.map(x=>`<div class="ds-dock"><div><b>${esc(x.name)}</b> <span class="muted">${esc(x.model||'')} · ${esc(x.sn)}${x.simulated?' · simulated':''} · ${x.online?'● online':'○ offline'}${x.over_limit?' · over the licence':''}</span></div>
-    <span><button class="hud-btn" onclick="rename('${esc(x.sn)}','${esc(x.name)}')">Rename</button> <button class="hud-btn danger" onclick="removeDock('${esc(x.sn)}','${esc(x.name)}')">Remove</button></span></div>`).join('')
+    <span><button class="hud-btn" onclick="rename(${jq(x.sn)},${jq(x.name)})">Rename</button> <button class="hud-btn danger" onclick="removeDock(${jq(x.sn)},${jq(x.name)})">Remove</button></span></div>`).join('')
     :((d.found||[]).length?'':'<div class="muted">No dock yet: do steps 1 and 2 below, or add a simulated dock to try.</div>');
   $('dsSim').disabled=$('dsSim4').disabled=!d.can_simulate||!d.allowed;$('dkNoAsk').checked=!!d.launch_without_asking}
 async function loadSetup(){const r=await fetch('/api/docks/setup',{cache:'no-store'});if(r.status===403){$('dsAdmin').style.display='';$('dsBody').style.display='none';return false}

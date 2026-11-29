@@ -48,6 +48,7 @@ BODY = r"""
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 const post=(url,body)=>fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(async r=>{try{return await r.json()}catch(e){return {ok:false,error:'HTTP '+r.status}}});
 function msg(id,t,ok){const e=$(id);e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t||''}
 let map,heat,cones,marks,outlineLayer,sugLayer,spLayer,data=null,settings=null,mode='',draft=[],fitted=false;
@@ -86,7 +87,7 @@ function cams(names){const locs=settings.camera_locations||{},views=settings.cam
     <div class="row3"><div><label>Facing °</label><input type="number" min="0" max="359" value="${Math.round(v.heading)}" data-cam="${esc(n)}" data-k="heading"></div>
     <div><label>Width °</label><input type="number" min="10" max="180" value="${v.fov}" data-cam="${esc(n)}" data-k="fov"></div>
     <div><label>Range m</label><input type="number" min="3" max="300" value="${v.range}" data-cam="${esc(n)}" data-k="range"></div></div>
-    <div class="actions" style="margin-top:6px"><button class="hud-btn" ${placed?'':'disabled'} onclick="pointCam('${esc(n)}')">Point</button></div></div>`}).join('')||'<p class="muted">No cameras yet.</p>';
+    <div class="actions" style="margin-top:6px"><button class="hud-btn" ${placed?'':'disabled'} onclick="pointCam(${jq(n)})">Point</button></div></div>`}).join('')||'<p class="muted">No cameras yet.</p>';
   document.querySelectorAll('#camList input').forEach(i=>i.onchange=()=>saveView(i.dataset.cam,{[i.dataset.k]:Number(i.value)}))}
 async function saveView(cam,patch){const views={...(settings.camera_views||{})};views[cam]={heading:0,fov:90,range:30,...(views[cam]||{}),...patch};
   const d=await post('/api/response/settings',{camera_views:views});msg('cvMsg',d.ok?'Saved.':d.error,d.ok);load()}

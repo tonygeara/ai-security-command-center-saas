@@ -252,6 +252,7 @@ const DRONE='drone';
  window.fetch=(u,o)=>f(typeof u==='string'&&/^\/api\/(drone\/|routes|response\/dispatch)/.test(u)?u+(u.includes('?')?'&':'?')+'drone='+encodeURIComponent(DRONE):u,o)}
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 const fmt=(v,d=1)=>v==null||isNaN(v)?'–':Number(v).toFixed(d);
 async function loadFleet(){try{const d=await fetch('/api/drone/links',{cache:'no-store'}).then(r=>r.json());if(!d.ok)return;
   const many=d.drones.length>1;droneNames=Object.fromEntries(d.drones.map(x=>[x.drone,x.label]));
@@ -407,7 +408,7 @@ async function loadNofly(){try{const d=await fetch('/api/nofly?drone='+encodeURI
   if(d.map_cache)$('mapCache').textContent='Offline map: '+d.map_cache.tiles+' tiles saved ('+d.map_cache.mb+' MB). Pan and zoom round the site once while online to save it for use without internet.';
   if(!map)ensureMap(d.centre);drawNofly();drawPin()}catch(e){ensureMap()}}
 function drawNofly(){
-  $('nfList').innerHTML=nfZones.length?nfZones.map(z=>`<span class="nf-chip">⛔ ${esc(z.name)}<button type="button" class="${nfArm===z.id?'armed':''}" title="Delete this zone" onclick="nfDel('${esc(z.id)}')">${nfArm===z.id?'Delete?':'✕'}</button></span>`).join(''):'<span class="muted">No zones yet.</span>';
+  $('nfList').innerHTML=nfZones.length?nfZones.map(z=>`<span class="nf-chip">⛔ ${esc(z.name)}<button type="button" class="${nfArm===z.id?'armed':''}" title="Delete this zone" onclick="nfDel(${jq(z.id)})">${nfArm===z.id?'Delete?':'✕'}</button></span>`).join(''):'<span class="muted">No zones yet.</span>';
   if(!map||typeof L==='undefined')return;nfLayers.forEach(l=>map.removeLayer(l));
   nfLayers=nfZones.map(z=>L.polygon(z.points.map(p=>[p.lat,p.lon]),{color:'#ff4d6a',weight:2,fillColor:'#ff4d6a',fillOpacity:.25}).bindTooltip('⛔ No-fly: '+z.name).addTo(map));
   if(nfTmp){map.removeLayer(nfTmp);nfTmp=null}
@@ -563,7 +564,7 @@ async function autoWarn(el){if(el.checked&&!await uiConfirm('Auto-send flies a d
 function renderResp(){if(!resp)return;const locs=resp.settings.camera_locations||{},r=resp.response||{};
   $('respState').textContent=r.active?('RESPONDING: '+r.camera+' · '+r.phase):(resp.telegram?'TELEGRAM READY':'TELEGRAM NOT SET UP');
   $('respCams').innerHTML=(resp.cameras||[]).filter(n=>!/^drone/i.test(n)).map(n=>{const l=locs[n];return `<div class="hud-row"><div><b>${esc(n)}</b><div class="muted">${l?('📍 '+l.lat.toFixed(5)+', '+l.lon.toFixed(5)):'No location yet'}</div></div>
-    <div class="actions"><button class="hud-btn" onclick="pickLoc('${esc(n)}')">${locFor===n?'Click the map…':(l?'Move':'Set on map')}</button>${l?`<button class="hud-btn primary" onclick="sendTo('${esc(n)}')">Send drone</button>`:''}</div></div>`}).join('')||'<p class="muted">No cameras yet.</p>';
+    <div class="actions"><button class="hud-btn" onclick="pickLoc(${jq(n)})">${locFor===n?'Click the map…':(l?'Move':'Set on map')}</button>${l?`<button class="hud-btn primary" onclick="sendTo(${jq(n)})">Send drone</button>`:''}</div></div>`}).join('')||'<p class="muted">No cameras yet.</p>';
   if(map&&typeof L!=='undefined'){for(const [n,l] of Object.entries(locs)){camMarks[n]=camMarks[n]||L.marker([l.lat,l.lon],{icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:'<div style="font-size:20px;line-height:24px;text-shadow:0 0 6px #000">📹</div>'})}).bindTooltip(n).addTo(map);camMarks[n].setLatLng([l.lat,l.lon])}}}
 function pickLoc(n){locFor=n;rmsg('Click the camera\'s position on the map.');renderResp()}
 async function saveCamLoc(lat,lon){const n=locFor;locFor='';const locs={...(resp.settings.camera_locations||{}),[n]:{lat,lon}};
@@ -647,7 +648,7 @@ function dkCard(x,found){const tags=[];if(x.over_limit)tags.push('OVER LICENCE')
   const adm=DK_ADMIN&&!found?`<button class="hud-btn" data-sn="${esc(x.sn)}" data-on="${x.auto_flights?1:0}" onclick="dockAuto(this.dataset.sn,this.dataset.on==='1')" title="Lets this dock's drone take off by itself">Automatic flights: ${x.auto_flights?'ON':'OFF'}</button>`
     +`<button class="hud-btn" data-sn="${esc(x.sn)}" data-r="${x.range_m||500}" onclick="dockRange(this.dataset.sn,this.dataset.r)">Range ${x.range_m||500} m</button>`:'';
   const test=DK_ADMIN&&!found&&x.simulated?`<select data-sn="${esc(x.sn)}" onchange="dockFault(this)" style="max-width:150px">${faults.map(([v,t],i)=>`<option value="${v}" ${i===0?'selected disabled':''}>${t}</option>`).join('')}</select>`:'';
-  const btns=!DK_ADMIN?'':found?`<input id="dkName_${esc(x.sn)}" placeholder="Name, e.g. Roof dock" style="flex:1;min-width:120px"><button class="hud-btn" onclick="dockRegister('${esc(x.sn)}')" ${dkFull&&!x.simulated?'disabled title="The licence\'s dock count is used up"':''}>Register</button>`
+  const btns=!DK_ADMIN?'':found?`<input id="dkName_${esc(x.sn)}" placeholder="Name, e.g. Roof dock" style="flex:1;min-width:120px"><button class="hud-btn" onclick="dockRegister(${jq(x.sn)})" ${dkFull&&!x.simulated?'disabled title="The licence\'s dock count is used up"':''}>Register</button>`
     :`<button class="hud-btn" data-sn="${esc(x.sn)}" data-name="${esc(x.name)}" onclick="dockRename(this.dataset.sn,this.dataset.name)">Rename</button><button class="hud-btn danger" data-sn="${esc(x.sn)}" data-name="${esc(x.name)}" onclick="dockRemove(this.dataset.sn,this.dataset.name)">Remove</button>`;
   return `<div class="dk-card${found?' found':''}${sev}" id="dkCard_${esc(x.sn)}"${x.over_limit?' style="opacity:.55" title="Over the licence\'s dock count: not watched. Remove a dock or ask your provider for more."':''}><h4><i class="dot ${dot}"></i>${found?'Found: ':''}${esc(found?(x.model||'Dock'):x.name)}</h4>
     <div class="dk-sub">${esc(found?'':(x.model||'Dock')+' · ')}SN ${esc(x.sn)}${x.dock_sn?' · dock SN '+esc(x.dock_sn)+' via '+esc(x.gateway_model||'ground station'):''}${found?'':' · '+esc(x.slot)} · ${x.online?'online':'offline'}</div>

@@ -30,6 +30,7 @@ BODY = r"""
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 function msg(t,ok){const e=$('raMsg');e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t||''}
 let KINDS=[],GROUPS=[],cur='',found=[],SDK={};
 function draw(){$('raList').innerHTML=GROUPS.map(g=>`<div class="ra-group">${esc(g)}</div><div class="ra-list">`+KINDS.filter(x=>x.group===g).map(x=>
@@ -66,7 +67,7 @@ async function addRobot(kind){const v=id=>($(id)||{}).value||'';
   msg(d.ok?d.name+' added. Put it on the map on the Robots page.':(d.error||'Not added.'),!!d.ok);if(d.ok){loadMine();$('raForm').innerHTML='<p class="muted" style="margin:0">'+esc(d.name)+' added. <a href="/robots" target="_top" style="color:#5bd9ff">Open the Robots page</a> to put it on the map.</p>'}}
 async function loadMine(){try{const d=await fetch('/api/robots',{cache:'no-store'}).then(r=>r.json());SDK=d.sdk||{};
   $('raMine').innerHTML=(d.robots||[]).length?d.robots.map(r=>`<div class="hud-row"><div><b>${esc(r.name)}</b> <span class="muted">${esc(r.kind_name)}${r.model?' '+esc(r.model):''}${r.address?' · '+esc(r.address):''}</span>
-    <div class="muted">${r.connected?'● connected':'○ not connected'+(r.error?': '+esc(r.error):'')}</div></div><span><button class="hud-btn" onclick="(window.top||window).location.href='/robots'">Open</button> <button class="hud-btn danger" onclick="removeRobot('${esc(r.slot)}','${esc(r.name)}')">Remove</button></span></div>`).join('')
+    <div class="muted">${r.connected?'● connected':'○ not connected'+(r.error?': '+esc(r.error):'')}</div></div><span><button class="hud-btn" onclick="(window.top||window).location.href='/robots'">Open</button> <button class="hud-btn danger" onclick="removeRobot(${jq(r.slot)},${jq(r.name)})">Remove</button></span></div>`).join('')
     :'<p class="muted" style="margin:0">No robot on this PC yet.</p>'}catch(e){}}
 async function removeRobot(slot,name){if(!await uiConfirm('Remove '+name+' from this PC? It stops what it is doing.',{danger:true,ok:'Remove'}))return;
   const r=await fetch('/api/robots/'+encodeURIComponent(slot),{method:'DELETE'});const d=await r.json().catch(()=>({}));msg(d.ok?name+' removed.':(r.status===403?'Only admins can remove robots.':d.error||'Not removed.'),!!d.ok);loadMine()}

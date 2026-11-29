@@ -266,3 +266,38 @@ def test_missing_sdk_is_explained(monkeypatch):
     bot = R.Robot({"slot": "robot-u9", "kind": "unitree"})
     bot.connect()
     assert "Unitree SDK" in bot.error
+
+
+def test_positions_must_be_real_places(d, client):
+    """NaN / Infinity / out-of-range positions are refused everywhere (a NaN slipped past every distance check and, once
+    saved, made /api/robots and /api/fleet unreadable), and a robot walks at most 2 km from where it was put on the map."""
+    slot, bot = _virtual(d, client, "Tony's robot")
+    url = f"/api/robots/{slot}/command"
+    try:
+        for body in ({"cmd": "place", "lat": "NaN", "lon": 1}, {"cmd": "place", "lat": 95, "lon": 1},
+                     {"cmd": "goto", "lat": "inf", "lon": 0}, {"cmd": "patrol", "points": "abc"},
+                     {"cmd": "patrol", "points": [{"lat": 1, "lon": 1}, "x"]}, {"cmd": "place", "lat": 1, "lon": 1, "heading": "abc"}):
+            r = client.post(url, json=body)
+            assert r.status_code == 400 and r.get_json()["error"], body
+        far = client.post(url, json={"cmd": "goto", **offset(0, 2500)}).get_json()
+        assert not far["ok"] and "2 km" in far["error"]
+        # NaN written as a JSON number is refused as a whole request.
+        r = client.post(url, data='{"cmd": "place", "lat": NaN, "lon": 1}', content_type="application/json")
+        assert r.status_code == 400
+        import json
+        json.loads(client.get("/api/robots").get_data(as_text=True), parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+        json.loads(client.get("/api/fleet").get_data(as_text=True), parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+        # A placement saved before the fix with NaN is dropped on load (the robot asks to be put on the map again).
+        assert R.Placement.from_dict({"lat": float("nan"), "lon": 1, "heading": 0, "ox": 0, "oy": 0, "oyaw": 0}) is None
+    finally:
+        client.delete(f"/api/robots/{slot}")
+    assert client.post("/api/coverage/send", json={"lat": "NaN", "lon": 0}).status_code == 400
+    assert client.post("/api/safety/settings", json={"site": {"lat": "inf", "lon": 0}}).status_code == 400
+
+
+def test_names_with_quotes_do_not_break_buttons(client):
+    """Names reach onclick="…" attributes as JSON strings (jq), so "Tony's dock" or a crafted name can't break out."""
+    for page in ("/robot-add", "/robots", "/fleet", "/dock-setup", "/drone-control", "/drone-add", "/drone-detector", "/coverage", "/safety", "/users"):
+        html = client.get(page).get_data(as_text=True)
+        assert "'${esc(" not in html, page
+    assert "const jq=v=>esc(JSON.stringify(String(v??\"\")))" in client.get("/robot-add").get_data(as_text=True)

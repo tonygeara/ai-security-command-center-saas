@@ -105,6 +105,7 @@ BODY = r"""
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 const post=(url,body,method)=>fetch(url,{method:method||'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(async r=>{try{return await r.json()}catch(e){return {ok:false,error:'HTTP '+r.status}}});
 function msg(id,t,ok){const e=$(id);e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t||''}
 const COLORS={airport:'#ff9a3c',airspace:'#b36bff'};
@@ -161,7 +162,7 @@ function render(){const c=data.conditions,v=$('fsVerdict');
   $('acWhen').textContent=t.fresh?('UPDATED '+new Date(t.at*1000).toLocaleTimeString()):'';
   const imp=(data.zones||[]).filter(z=>z.source);$('asCount').textContent=imp.length+' IMPORTED';
   $('asList').innerHTML=imp.length?imp.map(z=>`<div class="fs-item"><span>${esc(z.name)}<br><small>${esc(z.note||'')}</small></span>
-    <label class="fs-check" style="margin:0;white-space:nowrap"><input type="checkbox" ${z.enabled===false?'checked':''} onchange="authorise('${esc(z.id)}',this.checked)">authorised</label></div>`).join(''):'<span class="muted">Nothing imported yet.</span>';
+    <label class="fs-check" style="margin:0;white-space:nowrap"><input type="checkbox" ${z.enabled===false?'checked':''} onchange="authorise(${jq(z.id)},this.checked)">authorised</label></div>`).join(''):'<span class="muted">Nothing imported yet.</span>';
   if(!formsFilled)fillForms();drawZones();drawAircraft();drawSite()}
 function fillForms(){formsFilled=true;const s=data.settings,w=s.weather,t=s.traffic,r=s.rf;
   $('wxOn').checked=w.enabled;$('wxWind').value=w.max_wind_ms;$('wxGust').value=w.max_gust_ms;$('wxVis').value=w.min_visibility_m;$('wxTmin').value=w.min_temp_c;
