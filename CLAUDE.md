@@ -53,6 +53,18 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   released (V11.27.0), but Resend's test sender only reaches the Resend account's own address: verify the website's domain
   in Resend and set `REPORT_FROM_EMAIL` (e.g. `AI Security Command Center <reports@…>`) as a secret of the edge-sync
   function. Until then PCs say "email is not set up yet by your provider". The page-tour list of 28 Nov is otherwise done.
+- Released and approved 29 Nov (PR #77, release `edge-v11.29.0`): Edge **V11.29.0**: **Spot and Unitree ground robots**
+  (`edge/app/robots.py`: `SpotDriver` bosdyn, `UnitreeDriver` unitree_sdk2py Go2/B2, `VirtualDriver`; `Placement` map ↔
+  odometry; saved in `ground_robots.json` via `ROBOTS_FILE`, `start_robots()`, `_robot_reconnect_worker`, no-fly zones are
+  no-go zones via `_robot_nogo`). **Robots** tab (`/robots`, `pages/robots.py`, nav after Fleet): Put on map (two clicks),
+  Stand / Sit / Stop / Send to / Patrol route / Home / Picture / E-Stop; `/api/robots` GET/POST (admins add),
+  `/api/robots/<slot>` DELETE, `/api/robots/<slot>/command` (operators), `/api/robots/<slot>/snapshot`; robots on the Fleet
+  map. **Devices** (`/setup/add`, `pages/device_wizard.py`) has five tabs: Cameras, Recorders, Drones (iframe
+  `/drone-add?embed=1`), **Docks** (iframe `/dock-setup?embed=1`, `pages/dock_setup.py`: Cloud API keys, Pilot 2 link/QR,
+  launch without asking, register / rename / remove, simulated Dock 3/4; moved off the Drone page, which links to
+  `/setup/add#docks`), Robots (`/robot-add?embed=1`); `?embed=1` pages use `pages.robot_add.EMBED`. Settings' Add device
+  panel removed. Installer bundles the robot SDKs when the build can (`edge/requirements-robots.txt`). Not yet tried with a
+  real Spot or Unitree robot. Tests `test_ground_robots.py`, `test_docks.py`.
 - Released and approved 29 Nov (PR #75, release `edge-v11.28.0`): Edge **V11.28.0**: **Add Robot** (`/robot-add`,
   `pages/robot_add.py`; "+ Add robot" next to "+ Add drone" on the Drone page and the Dashboard). `ROBOT_KINDS` in
   `dashboard.py` (18 robots in groups: robot dogs Spot / ANYmal / Unitree Go2-B2 / Ghost Vision 60 / DEEP Robotics;
@@ -221,7 +233,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   for 14 days (`organizations.trial_ends_at`), then PCs switch off and refuse sign-in (edge-agent-control v17,
   edge-sync v6, now v7) and the portal only shows `/choose-plan` (Stripe) until a plan is paid; one trial per email
   (`trial_emails`, manage-users v6). Real Stripe payment through `/choose-plan` not yet tested.
-- V11.28.0 approved for Normal clients (29 Nov); doumith is on **Normal**.
+- V11.29.0 approved for Normal clients (29 Nov); doumith is on **Normal**.
 - Gran Canaria tender XP1130/2025 (Lot 4): questions only via the Plataforma (deadline passed 20 Nov); bids close 1 Dec.
 - Before that: Edge **V11.13.1** (21 Nov, release `edge-v11.13.1`; the V11.13.0 build failed on a Windows file-lock test
   and was never published, so V11.13.1 carries it):
@@ -270,7 +282,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   `edge/installer/saas-INSTALL.txt` (published with each release as `Online-INSTALL.txt`) the same; the repo copy
   was synced on main (PR #23) and reaches clients with the next release. There is no on-prem guide in Drive; the
   on-prem one is `edge/installer/onprem-INSTALL.txt`.
-- Features and Capabilities docs current on 29 Nov (V11.28.0 released and approved 29 Nov; 90 features; 31 capabilities, 20
+- Features and Capabilities docs current on 29 Nov (V11.29.0 released and approved 29 Nov; 90 features; 31 capabilities, 20
   improvements; DJI Dock support stays on the improvements list until the first real flight).
 - Decided: SaaS is the main product, on-prem for offline/no-cloud clients. Skipped for now: Phase 4
   (Lebanese plates, Arabic UI, WhatsApp, power-cut handling), the AI narrator.
