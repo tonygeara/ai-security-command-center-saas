@@ -78,13 +78,6 @@ BODY = r"""
 .dk-card .dk-sub{color:#6d8b9d;font-size:11px;margin-bottom:8px;word-break:break-all}
 .dk-tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
 .dk-tags span{border:1px solid #153c56;border-radius:3px;padding:2px 6px;font-size:11px;color:#9edfff}
-.dk-setup{margin-top:14px;border-top:1px solid #123447;padding-top:12px}
-.dk-setup summary{cursor:pointer;color:#5bd9ff;font:bold 12px Arial;letter-spacing:.5px}
-.dk-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:10px 0}
-.dk-form input{width:100%;box-sizing:border-box}
-.dk-pilot{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:10px}
-.dk-pilot .qr{background:#fff;border-radius:4px;padding:4px}
-.dk-pilot code{word-break:break-all}
 @media(max-width:1000px){.dc-grid{grid-template-columns:1fr}}
 </style>
 <main class="hud-main">
@@ -250,22 +243,7 @@ between <input id="rFrom" type="time" style="width:110px"> and <input id="rTo" t
 <div class="dk-videos" id="dockVideos"></div>
 <div class="dk-health" id="dockHealth"></div>
 <div id="dockMedia" style="margin-top:12px"></div>
-<details class="dk-setup" id="dockSetup" style="display:none"><summary>Set up a dock (admins)</summary>
-<div class="muted" style="margin-top:10px"><b>1. DJI Cloud API keys</b> (once): developer.dji.com → Apps → Create App, App Type <b>Cloud API</b>. Paste the three values here.</div>
-<div class="dk-form"><label>App ID<input id="dkAppId" autocomplete="off"></label>
-<label>App Key<input id="dkAppKey" type="password" autocomplete="new-password" placeholder="unchanged"></label>
-<label>App License<input id="dkAppLic" type="password" autocomplete="new-password" placeholder="unchanged"></label></div>
-<div class="actions"><button class="hud-btn" onclick="dockSaveKeys()">Save keys</button><span class="muted" id="dkKeysState"></span></div>
-<div class="muted" style="margin-top:14px"><b>2. Connect the dock</b>: on the dock's DJI RC Plus (connected to the dock and to this site's network), open <b>DJI Pilot 2 → Cloud Service → Open Platform</b> and enter this link, or scan the QR code. Pilot 2 then sends this PC's address to the dock.</div>
-<div class="dk-pilot"><div class="qr" id="dkQr"></div><div style="flex:1;min-width:240px">
-<div class="muted">Link: <code id="dkLink">…</code></div><div class="muted" style="margin-top:6px">Dock broker: <code id="dkBroker">…</code></div>
-<div class="muted" style="margin-top:6px">Keep this link private: it carries the dock password. Making a new link stops the old one working (docks already connected stay connected).</div>
-<div class="actions" style="margin-top:10px"><button class="hud-btn danger" onclick="dockNewLink()">New link</button></div></div></div>
-<div class="muted" style="margin-top:14px"><b>3. Alarm launches</b>: when a drone is sent to a camera (automatic dispatch, handoff, Telegram, the dashboard), the nearest ready dock can go. By default the system asks first (Telegram and this page, “Launch / Don't”, expires after 5 min).</div>
-<label class="muted" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="dkNoAsk" onchange="dockNoAsk(this)"> Launch docks <b>without asking</b> (the drone takes off by itself as soon as an alarm needs it)</label>
-<div class="muted" style="margin-top:14px"><b>No dock yet?</b> Add a simulated Dock 3 with a Matrice 4TD to try the steps (it appears under Found at the map's centre).</div>
-<div class="actions" style="margin-top:8px"><button class="hud-btn" id="dkSimBtn" onclick="dockSimulate()">+ Simulated dock</button><button class="hud-btn" id="dkSim4Btn" onclick="dockSimulate('dock4')" title="A Dock 4 with a Matrice 5TD, which swaps batteries">+ Simulated Dock 4</button></div>
-</details></div></section>
+<div class="muted" id="dockSetupLink" style="margin-top:14px;display:none">Setting up a dock (keys, connecting it, registering, alarm launches, simulated docks): <a href="/setup/add#docks">Devices → Docks</a>.</div></div></section>
 </main>
 <script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script>
 <script>
@@ -681,10 +659,7 @@ async function loadDocks(){try{const d=await fetch('/api/docks',{cache:'no-store
   const cards=d.docks.map(x=>dkCard(x,false)).concat(d.found.map(x=>dkCard(x,true)));
   const ae=document.activeElement,keep=ae&&((ae.id&&ae.id.startsWith('dkName_'))||(ae.tagName==='SELECT'&&ae.closest('#dockList')));
   const hl=d.health_log||[];$('dockHealth').innerHTML=hl.length?'<b style="color:#5bd9ff;font-size:11px;letter-spacing:1px">HEALTH</b>'+hl.map(a=>`<div class="${a.active?'on':''}"><small>${new Date(a.t*1000).toLocaleString()}</small>${a.active?(a.level==='warning'?'⚠ ':'● '):'✓ '}${esc(a.text)}</div>`).join(''):'';
-  if(!keep)$('dockList').innerHTML=cards.length?cards.join(''):'<div class="muted">No dock yet.'+(DK_ADMIN?' Open “Set up a dock” below.':' An admin can set one up.')+'</div>';
-  if($('dkSimBtn'))$('dkSimBtn').disabled=!d.can_simulate||!d.allowed;
-  if($('dkSim4Btn'))$('dkSim4Btn').disabled=!d.can_simulate||!d.allowed;
-  if($('dkNoAsk'))$('dkNoAsk').checked=!!d.launch_without_asking;
+  if(!keep)$('dockList').innerHTML=cards.length?cards.join(''):'<div class="muted">No dock yet.'+(DK_ADMIN?' Set one up in <a href="/setup/add#docks">Devices → Docks</a>.':' An admin can set one up.')+'</div>';
   $('dockLaunches').innerHTML=(d.launches||[]).map(l=>`<div class="dk-launch"><span>🚨 Launch <b>${esc(l.name)}</b> to <b>${esc(l.camera)}</b>?</span><span class="muted">${esc(l.by)} · expires ${new Date(l.expires*1000).toLocaleTimeString()}</span>
     <button class="hud-btn danger" data-id="${esc(l.id)}" onclick="dockLaunch(this.dataset.id,true)">🚁 Launch</button><button class="hud-btn" data-id="${esc(l.id)}" onclick="dockLaunch(this.dataset.id,false)">✋ Don't</button></div>`).join('');
   dockData=d.docks;drawDockFleet();drawDockMap();drawDockVideos();drawDockMissions()}catch(e){}}
@@ -725,8 +700,6 @@ async function dockMission(sn,action){const name=action==='fly'?(dkRouteSel[sn]|
   dkMsg(action==='fly'?'Checking and sending the flight plan to the dock…':'Calling the drone back…');
   const d=await dkPost('/api/docks/'+encodeURIComponent(sn)+'/mission',{action,route:name});dkMsg(d.ok?d.message:d.error,d.ok);loadDocks()}
 async function dockLaunch(id,yes){const d=await dkPost('/api/docks/launches/'+encodeURIComponent(id),{launch:yes});dkMsg(d.ok?d.message:d.error,d.ok);loadDocks()}
-async function dockNoAsk(el){if(el.checked&&!await uiConfirm('Launch docks without asking?\n\nWhen an alarm needs a drone, a ready dock\'s drone will take off by itself with nobody confirming. Only for sites with permission for automated flights and a safe area.')){el.checked=false;return}
-  const d=await dkPost('/api/docks/setup',{launch_without_asking:el.checked});dkMsg(d.ok?(el.checked?'Docks launch without asking.':'Docks ask before launching.'):d.error,d.ok)}
 async function dockAuto(sn,on){const x=dockData.find(d=>d.sn===sn)||{};let body={auto_flights:!on};
   if(!on){if(!await uiConfirm(`Allow ${x.name||'this dock'}'s drone to take off by itself (routes now; patrols and alarm launches later)?\n\nOnly switch this on when the site has permission for automated flights (Lebanon: DGCA) and the area is safe. Your name and the time are recorded.`))return;body.confirm=true}
   const d=await dkPost('/api/docks/'+encodeURIComponent(sn)+'/settings',body);dkMsg(d.ok?`Automatic flights ${d.auto_flights?'on':'off'}.`:d.error,d.ok);loadDocks()}
@@ -794,15 +767,6 @@ function focusDock(sn,fromMap){const x=dockData.find(d=>d.sn===sn);if(!x)return;
   if(map&&x.lat&&!fromMap){map.setView([x.lat,x.lon],Math.max(map.getZoom(),17));dockMarks[sn]&&dockMarks[sn].dock.openTooltip()}
   const c=$('dkCard_'+sn);if(c){if(fromMap)c.scrollIntoView({behavior:'smooth',block:'center'});c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1600)}
   if(!x.lat)dkMsg(`${x.name} hasn't sent its position yet.`)}
-async function loadDockSetup(){if(!DK_ADMIN)return;$('dockSetup').style.display='';
-  const d=await fetch('/api/docks/setup',{cache:'no-store'}).then(r=>r.json()).catch(()=>({}));if(!d.ok)return;
-  $('dkAppId').value=d.app_id||'';$('dkKeysState').textContent=d.cloud_ready?'✓ Keys saved':'Keys missing'+(d.app_key_set?'':' · App Key')+(d.app_license_set?'':' · App License');
-  $('dkQr').innerHTML=d.qr||'';$('dkLink').textContent=d.pilot_link;$('dkBroker').textContent=d.broker;
-  if(d.pilot_page&&d.pilot_page!=='ok')dkMsg('Pilot 2 setup page: '+d.pilot_page,false)}
-async function dockSaveKeys(){const b={app_id:$('dkAppId').value.trim()};if($('dkAppKey').value.trim())b.app_key=$('dkAppKey').value.trim();
-  if($('dkAppLic').value.trim())b.app_license=$('dkAppLic').value.trim();const d=await dkPost('/api/docks/setup',b);
-  dkMsg(d.ok?'Cloud API keys saved.':d.error,d.ok);if(d.ok){$('dkAppKey').value='';$('dkAppLic').value='';loadDockSetup()}}
-async function dockNewLink(){if(!await uiConfirm('Make a new Pilot 2 link? The old link stops working.'))return;await dkPost('/api/docks/setup',{new_link:true});loadDockSetup()}
 async function dockRegister(sn){const n=$('dkName_'+sn);const d=await dkPost('/api/docks/register',{sn,name:n?n.value:''});
   if(n)n.blur();dkMsg(d.ok?`Registered as ${d.dock.name}.`:d.error,d.ok);loadDocks()}
 async function dockRename(sn,old){const name=await uiPrompt('New name for this dock:',old);if(!name)return;const d=await dkPost('/api/docks/'+encodeURIComponent(sn),{name});dkMsg(d.ok?'Renamed.':d.error,d.ok);loadDocks()}
@@ -811,8 +775,6 @@ async function dockRemove(sn,name){if(!await uiConfirm(`Remove ${name}? It stops
 async function dockFault(sel){const d=await dkPost('/api/docks/'+encodeURIComponent(sel.dataset.sn)+'/fault',{fault:sel.value});sel.blur();
   dkMsg(d.ok?(d.fault?'Test problem set. The alert shows here and on Telegram within a few seconds'+(d.fault==='offline'?' (offline: after 1 minute).':'.'):'All clear set.'):d.error,d.ok);setTimeout(loadDocks,800)}
 async function dockSwap(sn){const d=await dkPost('/api/docks/'+encodeURIComponent(sn)+'/battery',{});dkMsg(d.ok?d.message:d.error,d.ok);setTimeout(loadDocks,800)}
-async function dockSimulate(model){const c=map&&map.getCenter?map.getCenter():null;const d=await dkPost('/api/docks/simulate',{...(c?{lat:c.lat,lon:c.lng}:{}),...(model?{model}:{})});
-  dkMsg(d.ok?`Simulated dock ${d.sn} added: it shows under Found in a moment. Register it to try the steps.`:d.error,d.ok);setTimeout(loadDocks,1500)}
-loadDocks();setInterval(loadDocks,3000);loadDockSetup();
+loadDocks();setInterval(loadDocks,3000);if(DK_ADMIN)$('dockSetupLink').style.display='';
 $('speedVal').textContent='30%';loadFleet();setInterval(loadFleet,3000);loadPair();poll();loadResp();loadRoutes().then(loadScheds);setInterval(poll,500);
 </script>"""

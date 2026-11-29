@@ -1,0 +1,4 @@
+# Optional: the SDKs for real ground robots (robots.py). The online installer build installs them when it can; without
+# them the PC still runs (virtual robots work, and a Spot / Unitree robot says which SDK is missing).
+bosdyn-client>=4.0,<6        # Boston Dynamics Spot
+cyclonedds==0.10.2           # DDS for Unitree (unitree_sdk2py itself is installed from GitHub by build.ps1)

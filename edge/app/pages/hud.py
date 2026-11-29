@@ -114,6 +114,9 @@ input.toggle:checked::after{left:25px;background:#45d0ff;box-shadow:0 0 8px #45d
 .event-type{color:#5bd9ff;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase}
 .event-type.unknown{color:#ffb23c}
 
+/* ten tabs: tighter on ordinary screens so all fit (the bar still scrolls on very narrow ones) */
+@media(max-width:1700px){.hud-nav a{padding:0 10px;letter-spacing:.8px;gap:5px}}
+@media(max-width:1380px){.hud-nav a .ico{display:none}.hud-nav a{padding:0 9px}}
 @media(max-width:1000px){.grid-2{grid-template-columns:1fr}.stat-grid{grid-template-columns:1fr 1fr}.hud-clock{min-width:0;padding:0 10px}.hud-clock b,.hud-clock span{display:none}}
 @media(max-width:560px){.stat-grid{grid-template-columns:1fr}.brand-sub{display:none}.hud-main{padding:16px 12px 32px}}
 """

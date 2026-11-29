@@ -46,7 +46,7 @@ BODY = r"""
 <div class="fl-grid">
 <section class="panel"><div class="panel-body"><div id="flMap"></div>
 <div class="fl-legend">▲ drone (points the way it flies) · dashed line: where it is going, with the distance · dotted: its route ahead · faded: its patrol route · thin line: where it has been ·
-<span style="color:#25c7ff">■</span> patrol <span style="color:#ff9f43">■</span> response <span style="color:#c18bff">■</span> watching an intruder <span style="color:#ffcf7a">■</span> backup <span style="color:#e9f8ff">■</span> flying <span style="color:#26ee89">■</span> ready <span style="color:#6d8b9d">■</span> offline · <span style="color:#29ff7a">◯</span> detector range (<span style="color:#ff3b4e">red</span>: it sees an unknown drone; dashed: switched off)</div></div></section>
+<span style="color:#25c7ff">■</span> patrol <span style="color:#ff9f43">■</span> response <span style="color:#c18bff">■</span> watching an intruder <span style="color:#ffcf7a">■</span> backup <span style="color:#e9f8ff">■</span> flying <span style="color:#26ee89">■</span> ready <span style="color:#6d8b9d">■</span> offline · ⬣ robot (click: Robots page) · <span style="color:#29ff7a">◯</span> detector range (<span style="color:#ff3b4e">red</span>: it sees an unknown drone; dashed: switched off)</div></div></section>
 <div class="fl-list" id="flList"><div class="muted">Loading…</div></div>
 </div>
 </main>
@@ -91,6 +91,10 @@ function drawMap(){drawDetectors();zoneL.clearLayers();routeL.clearLayers();
     html:`<div style="width:20px;height:20px;border-radius:4px;background:#031a0e;border:2px solid ${k.online?'#26ee89':'#6d8b9d'};color:${k.online?'#26ee89':'#6d8b9d'};font:bold 12px/16px Arial;text-align:center">⌂</div>`})})
     .bindTooltip(`${esc(k.name)} · ${k.online?(k.drone_in_dock===false?'drone out':k.ready?'ready':'not ready'):'offline'}${k.battery!=null?' · '+k.battery+'%':''}`,{permanent:true,direction:'right',offset:[10,0],className:'fl-lbl'}).addTo(zoneL);
     if(k.drone_in_dock===false&&k.drone_lat)L.circleMarker([k.drone_lat,k.drone_lon],{radius:6,color:'#26ee89',fillOpacity:.8}).bindTooltip(esc(k.name)+' drone').addTo(zoneL)});
+  (data.robots||[]).forEach(r=>{const c=!r.connected?'#6d8b9d':r.job?'#25c7ff':'#26ee89';
+    L.marker([r.lat,r.lon],{icon:L.divIcon({className:'',iconSize:[22,22],iconAnchor:[11,11],html:`<svg width="22" height="22" viewBox="-11 -11 22 22" style="transform:rotate(${r.heading||0}deg)"><rect x="-7" y="-7" width="14" height="14" rx="3" fill="${c}" stroke="#02131d" stroke-width="2"/><path d="M0 -10 L4 -5 L-4 -5 Z" fill="#fff"/></svg>`})})
+      .bindTooltip(`⬣ ${esc(r.name)}${r.battery!=null?' · '+r.battery+'%':''}`,{permanent:true,direction:'right',offset:[10,0],className:'fl-lbl'})
+      .on('click',()=>{location.href='/robots'}).addTo(zoneL)});
   (data.intruders||[]).forEach(t=>L.circleMarker([t.lat,t.lon],{radius:7,color:'#fff',weight:2,fillColor:'#e0283e',fillOpacity:1}).bindTooltip('⚠ '+esc(t.label),{permanent:true,direction:'top',offset:[0,-8],className:'fl-lbl'}).addTo(zoneL));
   data.drones.filter(shown).forEach(x=>{const c=COL[x.job]||'#e9f8ff',p=pos(x);
     if(x.patrol_route&&x.patrol_route.points.length&&(!edit||edit.slot!==x.slot)){const pp=x.patrol_route.points.map(q=>[q.lat,q.lon]);

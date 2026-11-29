@@ -175,7 +175,7 @@ TELEGRAM_DEFAULTS = {
 }
 
 PORT = int(os.environ.get("AI_SECURITY_PORT", "8080"))
-APP_VERSION = "V11.28.0"
+APP_VERSION = "V11.29.0"
 
 DISPLAY_SECONDS = 7
 SPEECH_COOLDOWN = 300
@@ -2372,7 +2372,7 @@ import virtual_drone
 from virtual_drone import VirtualDrone  # noqa: E402
 import satview as satellite_mod
 import dronedetect as dronedetect_mod
-import pages.satellite, pages.detector, pages.dialogs, pages.drone_control, pages.drone_grid, pages.virtual_drones, pages.drone_add, pages.fleet, pages.device_wizard, pages.maps, pages.safety, pages.live4d, pages.mapsearch, pages.coverage, pages.alarms, pages.replay, pages.reports, pages.robot_add  # noqa: E401
+import pages.satellite, pages.detector, pages.dialogs, pages.drone_control, pages.drone_grid, pages.virtual_drones, pages.drone_add, pages.fleet, pages.device_wizard, pages.maps, pages.safety, pages.live4d, pages.mapsearch, pages.coverage, pages.alarms, pages.replay, pages.reports, pages.robot_add, pages.robots, pages.dock_setup  # noqa: E401
 import users as user_accounts
 import web_access
 import web_records
@@ -3859,6 +3859,7 @@ HUD_NAV_ITEMS = [
     ("dashboard", "/", "⌂", "Dashboard"),
     ("satellite", "/satellite", "◍", "Satellite"),
     ("fleet", "/fleet", "◈", "Fleet"),
+    ("robots", "/robots", "⬣", "Robots"),
     ("drone", "/drone-control", "✈", "Drone"),
     ("detector", "/drone-detector", "⌖", "Detector drones"),
     ("virtual", "/virtual-drones", "◇", "Virtual drones"),
@@ -5625,9 +5626,12 @@ def api_mavlink_scan():
 DRONE_ADD_PAGE = hud_page("Add a drone", pages.drone_add.BODY, active="drone")
 
 
+DRONE_ADD_EMBED = hud_page("Add a drone", pages.drone_add.BODY + pages.robot_add.EMBED, active="devices", nav=False)
+
+
 @app.route("/drone-add")
 def drone_add_page():
-    return Response(DRONE_ADD_PAGE, mimetype="text/html")
+    return Response(DRONE_ADD_EMBED if request.args.get("embed") else DRONE_ADD_PAGE, mimetype="text/html")
 
 
 # Drone families that need a partner agreement before they can be connected: the PC sends a request to the provider.
@@ -5674,9 +5678,9 @@ def api_drone_integration_request():
 import robotscan  # noqa: E402
 
 ROBOT_KINDS = [  # (key, group, name, what it is)
-    ("spot", "Robot dogs", "Boston Dynamics Spot", "The best-known security and inspection robot dog: stairs, rough ground, a PTZ and thermal camera option, and a self-charging dock. Spot SDK."),
+    ("spot", "Robot dogs", "Boston Dynamics Spot", "The best-known security and inspection robot dog: stairs, rough ground, a PTZ and thermal camera option, and a self-charging dock. Connected through the Spot SDK: map, patrols, send to, home, picture, E-Stop."),
     ("anymal", "Robot dogs", "ANYbotics ANYmal", "Industrial patrol robot dog for plants and sites, built for rain and dust, with its own charging dock. ANYbotics API."),
-    ("unitree_dog", "Robot dogs", "Unitree Go2 / B2", "Affordable robot dogs (Go2) and the heavy-duty B2 for outdoor patrols. Unitree SDK 2 and ROS 2."),
+    ("unitree_dog", "Robot dogs", "Unitree Go2 / B2", "Affordable robot dogs (Go2) and the heavy-duty B2 for outdoor patrols. Connected through the Unitree SDK: map, patrols, send to, home, picture (Go2), E-Stop."),
     ("ghost", "Robot dogs", "Ghost Robotics Vision 60", "Rugged all-weather robot dog used for perimeter and border security."),
     ("deep_robotics", "Robot dogs", "DEEP Robotics X30 / Lite3", "Industrial inspection robot dogs (X30) and compact ones (Lite3). ROS based."),
     ("unitree_humanoid", "Humanoids", "Unitree G1 / H1", "The most widely sold humanoids, with cameras and depth sensors. Unitree SDK 2 and ROS 2."),
@@ -5692,9 +5696,11 @@ ROBOT_KINDS = [  # (key, group, name, what it is)
     ("ohmni", "Hospital and service robots", "OhmniLabs Ohmni", "Telepresence robot for clinics and buildings, driven from a browser."),
     ("ros2_robot", "Open ground robots", "ROS 2 robot", "Any robot running ROS 2 (Clearpath, AgileX, Unitree and many more): position, camera and navigation goals."),
     ("rover", "Open ground robots", "ArduPilot / PX4 rover or boat", "Ground rovers and boats with an ArduPilot or PX4 autopilot (MAVLink), like the PX4 / ArduPilot drones."),
+    ("virtual_robot", "Virtual", "Virtual robot", "A simulated robot dog for tests, training and demos: it walks on the map like a real one. Never controls a real robot."),
     ("others", "Others", "Others (find it automatically)", "The PC looks for robots on the network (ROS 2, MAVLink rovers and boats, makers' usual addresses) and tells you what it found."),
 ]
-ROBOT_GROUPS = ["Robot dogs", "Humanoids", "Security patrol robots", "Hospital and service robots", "Open ground robots", "Others"]
+ROBOT_GROUPS = ["Robot dogs", "Humanoids", "Security patrol robots", "Hospital and service robots", "Open ground robots", "Virtual", "Others"]
+ROBOT_READY = {"spot": "spot", "unitree_dog": "unitree", "virtual_robot": "virtual"}  # list key -> robots.py kind
 ROBOT_REQUESTS_FILE = os.path.join(DATA_FOLDER, "robot_requests.json")
 
 
@@ -5707,17 +5713,31 @@ def _robot_requests():
         return []
 
 
-ROBOT_ADD_PAGE = hud_page("Add a robot", pages.robot_add.BODY, active="drone")
+ROBOT_ADD_PAGE = hud_page("Add a robot", pages.robot_add.BODY, active="robots")
+
+
+ROBOT_ADD_EMBED = hud_page("Add a robot", pages.robot_add.BODY + pages.robot_add.EMBED, active="devices", nav=False)
 
 
 @app.route("/robot-add")
 def robot_add_page():
-    return Response(ROBOT_ADD_PAGE, mimetype="text/html")
+    return Response(ROBOT_ADD_EMBED if request.args.get("embed") else ROBOT_ADD_PAGE, mimetype="text/html")
+
+
+DOCK_SETUP_PAGE = hud_page("Set up DJI Docks", pages.dock_setup.BODY, active="devices")
+DOCK_SETUP_EMBED = hud_page("Set up DJI Docks", pages.dock_setup.BODY + pages.robot_add.EMBED, active="devices", nav=False)
+
+
+@app.route("/dock-setup")
+def dock_setup_page():
+    """Devices → Docks: setting up DJI Docks (admins; the page's calls are admin-only)."""
+    return Response(DOCK_SETUP_EMBED if request.args.get("embed") else DOCK_SETUP_PAGE, mimetype="text/html")
 
 
 @app.route("/api/robot/kinds")
 def api_robot_kinds():
-    return jsonify({"ok": True, "groups": ROBOT_GROUPS, "kinds": [{"k": k, "group": g, "t": t, "d": d} for k, g, t, d in ROBOT_KINDS]})
+    return jsonify({"ok": True, "groups": ROBOT_GROUPS, "kinds": [{"k": k, "group": g, "t": t, "d": d, "ready": ROBOT_READY.get(k)}
+                                                                   for k, g, t, d in ROBOT_KINDS]})
 
 
 @app.route("/api/robot/scan", methods=["POST"])
@@ -5752,7 +5772,7 @@ def api_robot_integration_request():
         label = "Found on the network: " + str(dev.get("label") or "robot")[:80]
     elif key == "other":
         label = "Another robot"
-    elif key in names and key != "others":
+    elif key in names and key not in ("others",) and key not in ROBOT_READY:
         label = names[key]
     else:
         return jsonify({"ok": False, "error": "Unknown robot."}), 400
@@ -5782,6 +5802,201 @@ def api_robot_integration_request():
     _replace_file(tmp, ROBOT_REQUESTS_FILE)
     return jsonify({"ok": True, "sent": sent, "message": f"Request for {label} sent to your provider. They will contact you at {email}." if sent
                     else f"Noted. Tell your provider you'd like {label} connected (this PC is offline)."})
+
+
+# ============================================================
+# GROUND ROBOTS: Spot, Unitree Go2 / B2 and virtual robots (robots.py), on the Robots page and the Fleet map
+# ============================================================
+import robots as robots_mod  # noqa: E402
+
+ROBOTS_FILE = os.path.join(DATA_FOLDER, "robots.json")
+ground_robots = {}  # slot -> robots_mod.Robot
+_robots_lock = threading.Lock()
+ROBOTS_MAX = 20
+
+
+def _robot_cfgs():
+    try:
+        with open(ROBOTS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return [c for c in data if isinstance(c, dict) and c.get("kind") in robots_mod.KINDS and c.get("slot")] if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _save_robots():
+    with _robots_lock:
+        data = [r.cfg for r in ground_robots.values()]
+    tmp = ROBOTS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1)
+    _replace_file(tmp, ROBOTS_FILE)
+
+
+def _start_robot(cfg):
+    r = robots_mod.Robot(cfg, save=_save_robots)
+    with _robots_lock:
+        ground_robots[cfg["slot"]] = r
+    threading.Thread(target=r.connect, daemon=True).start()
+    return r
+
+
+def start_robots():
+    for cfg in _robot_cfgs():
+        _start_robot(cfg)
+    threading.Thread(target=_robot_reconnect_worker, daemon=True).start()
+
+
+def _robot_reconnect_worker():
+    """A real robot that could not be reached (switched off, out of Wi-Fi) is tried again every 30 seconds."""
+    while True:
+        time.sleep(30)
+        for r in list(ground_robots.values()):
+            if r.kind != "virtual" and not r.driver.state().get("connected") and not (r.run and r.run["active"]):
+                try:
+                    r.driver.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                r.connect()
+
+
+def robot_list():
+    return [r.telemetry() for r in list(ground_robots.values())]
+
+
+def _robot_nogo(points, r):
+    """The first no-fly zone (treated as a no-go zone for robots) a walk would cross, from where the robot is now."""
+    t = r.telemetry()
+    prev = (t["lat"], t["lon"]) if t["lat"] is not None else None
+    zones = nofly_zones()
+    for p in points:
+        z = nofly.zone_at(zones, p["lat"], p["lon"])
+        if z:
+            return z
+        if prev:
+            z = nofly.leg_zone(zones, prev, (p["lat"], p["lon"]))
+            if z:
+                return z
+        prev = (p["lat"], p["lon"])
+    return None
+
+
+ROBOTS_PAGE = hud_page("Robots", pages.robots.BODY, active="robots")
+
+
+@app.route("/robots")
+def robots_page():
+    return Response(ROBOTS_PAGE, mimetype="text/html")
+
+
+@app.route("/api/robots", methods=["GET", "POST"])
+def api_robots():
+    """GET: every robot with where it is and what it is doing. POST (admins): add a Spot, Unitree or virtual robot."""
+    if request.method == "GET":
+        return jsonify({"ok": True, "robots": robot_list(), "allowed": drone_control_allowed(),
+                        "sdk": {"spot": _sdk_ok("bosdyn.client"), "unitree": _sdk_ok("unitree_sdk2py")}})
+    data = request.get_json(silent=True) or {}
+    kind = str(data.get("kind") or "")
+    if kind not in robots_mod.KINDS:
+        return jsonify({"ok": False, "error": "Choose Spot, Unitree or a virtual robot."}), 400
+    if len(ground_robots) >= ROBOTS_MAX:
+        return jsonify({"ok": False, "error": f"{ROBOTS_MAX} robots at most on one PC."}), 409
+    n = 1
+    while f"robot-{kind[0]}{n}" in ground_robots:
+        n += 1
+    cfg = {"slot": f"robot-{kind[0]}{n}", "kind": kind, "name": str(data.get("name") or "").strip()[:40] or f"{robots_mod.KINDS[kind]} {n}"}
+    if kind in ("spot", "unitree"):
+        addr = str(data.get("address") or "").strip()
+        if kind == "spot" and not re.fullmatch(r"[A-Za-z0-9.\-:]{3,100}", addr):
+            return jsonify({"ok": False, "error": "Give Spot's address (for example 192.168.80.3 on its Wi-Fi)."}), 400
+        cfg["address"] = addr
+    if kind == "spot":
+        cfg["user"], cfg["password"] = str(data.get("user") or "")[:80], str(data.get("password") or "")[:200]
+        if not cfg["user"] or not cfg["password"]:
+            return jsonify({"ok": False, "error": "Give Spot's user name and password (from its admin console)."}), 400
+    if kind == "unitree":
+        cfg["model"] = data.get("model") if data.get("model") in robots_mod.UNITREE_MODELS else "go2"
+        cfg["interface"] = re.sub(r"[^\w.\- ]", "", str(data.get("interface") or ""))[:60]
+    r = _start_robot(cfg)
+    if kind == "virtual" and data.get("lat") is not None and data.get("lon") is not None:
+        for _ in range(20):
+            if r.driver.state().get("connected"):
+                break
+            time.sleep(0.05)
+        r.put_on_map(float(data["lat"]), float(data["lon"]), float(data.get("heading") or 0))
+    _save_robots()
+    audit_record("robot: added", target=cfg["name"], detail={"kind": kind, "slot": cfg["slot"]})
+    return jsonify({"ok": True, "slot": cfg["slot"], "name": cfg["name"]})
+
+
+def _sdk_ok(module):
+    import importlib.util
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+@app.route("/api/robots/<slot>", methods=["DELETE"])
+def api_robot_remove(slot):
+    with _robots_lock:
+        r = ground_robots.pop(slot, None)
+    if not r:
+        return jsonify({"ok": False, "error": "No such robot."}), 404
+    r.close()
+    _save_robots()
+    audit_record("robot: removed", target=r.name)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/robots/<slot>/command", methods=["POST"])
+def api_robot_command(slot):
+    """Operators, admins: place (lat, lon, heading), stand, sit, stop, home, goto (lat, lon), patrol (points, loop, end),
+    cut (E-Stop: motors off at once)."""
+    r = ground_robots.get(slot)
+    if not r:
+        return jsonify({"ok": False, "error": "No such robot."}), 404
+    if not drone_control_allowed():
+        return jsonify({"ok": False, "error": "Controlling robots is not included in this licence (Fly drone from PC)."}), 403
+    data = request.get_json(silent=True) or {}
+    cmd = str(data.get("cmd") or "")
+    if cmd != "place" and cmd != "cut" and not r.driver.state().get("connected"):
+        return jsonify({"ok": False, "error": f"{r.name} is not connected" + (f": {r.error}" if r.error else ".")}), 409
+    try:
+        if cmd == "place":
+            r.put_on_map(float(data["lat"]), float(data["lon"]), float(data.get("heading") or 0))
+            msg = f"{r.name} put on the map."
+        elif cmd in ("goto", "patrol"):
+            pts = [{"lat": float(data["lat"]), "lon": float(data["lon"])}] if cmd == "goto" else \
+                  [{"lat": float(p["lat"]), "lon": float(p["lon"])} for p in (data.get("points") or [])][:50]
+            z = _robot_nogo(pts, r)
+            if z:
+                return jsonify({"ok": False, "error": f"That walk goes through the no-go zone “{z['name']}”."}), 409
+            r.walk(pts, name=str(data.get("name") or ("Sent from the map" if cmd == "goto" else "Patrol"))[:60],
+                   loop=bool(data.get("loop")) and cmd == "patrol", end=str(data.get("end") or "stay") if cmd == "patrol" else "stay")
+            msg = f"{r.name} is walking" + (" there." if cmd == "goto" else f" the patrol ({len(pts)} stops).")
+        elif cmd in ("stand", "sit", "stop", "home", "cut"):
+            {"stand": r.stand, "sit": r.sit, "stop": r.stop, "home": r.go_home, "cut": r.cut_power}[cmd]()
+            msg = {"stand": f"{r.name} is standing.", "sit": f"{r.name} is sitting down.", "stop": f"{r.name} stopped.",
+                   "home": f"{r.name} is walking back to where it was placed.", "cut": f"{r.name}: motors cut (E-Stop)."}[cmd]
+        else:
+            return jsonify({"ok": False, "error": "Unknown command."}), 400
+    except (KeyError, TypeError, ValueError) as e:
+        return jsonify({"ok": False, "error": str(e) or "Missing position."}), 400
+    except Exception as e:  # noqa: BLE001  (the robot's SDK refused)
+        return jsonify({"ok": False, "error": f"{r.name}: {str(e)[:200]}"}), 502
+    who = (getattr(g, "user", None) or {}).get("username") or "dashboard"
+    audit_record(f"robot: {cmd}", target=r.name, detail={"by": who})
+    return jsonify({"ok": True, "message": msg})
+
+
+@app.route("/api/robots/<slot>/snapshot")
+def api_robot_snapshot(slot):
+    r = ground_robots.get(slot)
+    jpg = r.snapshot() if r else None
+    if not jpg:
+        return jsonify({"ok": False, "error": "No picture from this robot."}), 404
+    return Response(jpg, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 @app.route("/api/virtual-drones", methods=["GET", "POST"])
@@ -6951,6 +7166,7 @@ def api_fleet():
     centre = _site_location()[0]
     return jsonify({"ok": True, "drones": drones, "docks": docks, "centre": list(centre) if centre else None,
                     "patrol_on": patrol_mode_on(), "allowed": drone_control_allowed(), "detectors": _fleet_detectors(),
+                    "robots": [r for r in robot_list() if r["lat"] is not None],
                     "intruders": [{"label": t["label"], "lat": t["lat"], "lon": t["lon"]} for t in intercepts],
                     "nofly": [{"name": z["name"], "points": z["points"]} for z in nofly_zones()]})
 
@@ -11725,10 +11941,6 @@ SETTINGS_PAGE = hud_page("Settings", r"""
 <div id="aiMsg" class="hud-msg"></div>
 <div id="msg" class="hud-msg" style="display:none"></div>
 </div></section>
-<section class="panel"><div class="panel-head"><div class="panel-title">＋ Add device</div></div><div class="panel-body">
-<p class="muted" style="margin-top:0">Scan the current local network for nearby camera and stream candidates.</p>
-<button class="hud-btn" onclick="location.href='/setup/discover'">Add camera or drone</button>
-</div></section>
 </main>
 <script>let cfg={};async function load(){cfg=await fetch('/api/customer/settings').then(r=>r.json());document.querySelectorAll('[data-key]').forEach(x=>x.checked=!!cfg[x.dataset.key]);casingVisits.value=cfg.casing_visits??3;casingHours.value=cfg.casing_hours??24;
   const lic=cfg._licensed||{};[['licSat','satellite','satellite_tab'],['licDet','drone_detector','detector_tab']].forEach(([id,k,key])=>{const on=!!lic[k],box=document.querySelector(`[data-key="${key}"]`);
@@ -12533,6 +12745,7 @@ def main():
     _start_v105_recovery()
     start_drone_link()
     start_virtual_drones()
+    start_robots()
     start_mavlink_drones()
     start_docks()
     threading.Thread(target=_enforce_source_limits_worker, daemon=True).start()

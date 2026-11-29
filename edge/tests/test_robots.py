@@ -61,11 +61,13 @@ def test_add_robot_page_list_requests_and_permissions(d, client, monkeypatch):
                                                                        "details": "ROS 2 / DDS (Eclipse Cyclone DDS) at 192.168.1.50"}])
     found = client.post("/api/robot/scan").get_json()["found"]
     assert found[0]["label"] == "go2_driver"
-    r = client.post("/api/robot/integration-request", json={"kind": "spot", "email": "me@site.example", "details": "2 dogs"}).get_json()
-    assert r["ok"] and "Boston Dynamics Spot" in r["message"]  # on-prem in tests: noted, not sent
+    r = client.post("/api/robot/integration-request", json={"kind": "anymal", "email": "me@site.example", "details": "2 dogs"}).get_json()
+    assert r["ok"] and "ANYbotics ANYmal" in r["message"]  # on-prem in tests: noted, not sent
+    # Spot, Unitree Go2 / B2 and the virtual robot are added directly (Devices → Robots), not requested.
+    assert client.post("/api/robot/integration-request", json={"kind": "spot", "email": "me@site.example"}).status_code == 400
     r = client.post("/api/robot/integration-request", json={"kind": "found", "device": found[0], "email": "me@site.example"}).get_json()
     assert r["ok"] and "go2_driver" in r["message"]
-    assert client.post("/api/robot/integration-request", json={"kind": "spot", "email": "nope"}).status_code == 400
+    assert client.post("/api/robot/integration-request", json={"kind": "anymal", "email": "nope"}).status_code == 400
     assert client.post("/api/robot/integration-request", json={"kind": "toaster", "email": "me@site.example"}).status_code == 400
     reqs = client.get("/api/robot/requests").get_json()["requests"]
     assert reqs[0]["label"].startswith("Found on the network: go2_driver") and "Found by the PC" in reqs[0]["details"]

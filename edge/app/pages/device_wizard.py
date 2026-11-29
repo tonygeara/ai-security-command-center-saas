@@ -2,7 +2,7 @@
 BODY = r"""
 <style>
 .wz-tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
-.wz-tab{flex:1;min-width:200px;text-align:left;padding:14px 16px;cursor:pointer;background:#04111b;border:1px solid #0a5480;border-radius:6px;color:#a8c7d7;font-family:inherit}
+.wz-tab{flex:1;min-width:150px;text-align:left;padding:14px 16px;cursor:pointer;background:#04111b;border:1px solid #0a5480;border-radius:6px;color:#a8c7d7;font-family:inherit}
 .wz-tab b{display:block;color:#5bd9ff;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px}
 .wz-tab span{font-size:12px;color:#6d8b9d}
 .wz-tab.on{border-color:#36cfff;box-shadow:0 0 16px rgba(54,207,255,.18);background:rgba(18,151,215,.08)}
@@ -33,16 +33,21 @@ BODY = r"""
 @media(max-width:640px){.wz-grid{grid-template-columns:1fr}.wz-drone{grid-template-columns:1fr}}
 </style>
 <main class="hud-main narrow">
-<div class="page-head"><div><div class="page-kicker">Devices</div><h1 class="page-title">Add a camera or drone</h1>
-<div class="page-sub">Pick the brand, enter the IP and login. The system finds the stream, shows a live snapshot, and adds it. Nothing is changed until you confirm.</div></div>
+<div class="page-head"><div><div class="page-kicker">Devices</div><h1 class="page-title">Devices</h1>
+<div class="page-sub">Add cameras, whole recorders, drones and robots. For a camera or recorder, pick the brand and enter its IP and login: the system finds the stream, shows a live snapshot and adds it. Nothing is changed until you confirm.</div></div>
 <div id="usage" class="muted"></div></div>
 
 <div class="wz-tabs">
-<button class="wz-tab on" id="tabCam" onclick="mode('cam')"><b>▣ Camera</b><span>IP / CCTV camera or NVR channel</span></button>
-<button class="wz-tab" id="tabRec" onclick="mode('rec')"><b>📼 Recorder</b><span>Whole NVR / DVR in one step</span></button>
-<button class="wz-tab" id="tabDrone" onclick="location.href='/drone-add'"><b>✈ Drone</b><span>Every kind of drone: DJI, PX4, ArduPilot, docks…</span></button>
+<button class="wz-tab on" id="tabCam" onclick="mode('cam')"><b>▣ Cameras</b><span>IP / CCTV camera or NVR channel</span></button>
+<button class="wz-tab" id="tabRec" onclick="mode('rec')"><b>📼 Recorders</b><span>Whole NVR / DVR in one step</span></button>
+<button class="wz-tab" id="tabDrone" onclick="mode('drone')"><b>✈ Drones</b><span>DJI, PX4, ArduPilot, virtual…</span></button>
+<button class="wz-tab" id="tabDock" onclick="mode('dock')"><b>🛬 Docks</b><span>DJI Dock 2, 3 and 4 setup</span></button>
+<button class="wz-tab" id="tabRobot" onclick="mode('robot')"><b>⬣ Robots</b><span>Spot, Unitree, virtual and more</span></button>
 </div>
 
+<iframe id="droneFrame" class="wz-hidden" data-src="/drone-add?embed=1" title="Add a drone" style="width:100%;height:900px;border:0"></iframe>
+<iframe id="dockFrame" class="wz-hidden" data-src="/dock-setup?embed=1" title="Set up DJI Docks" style="width:100%;height:900px;border:0"></iframe>
+<iframe id="robotFrame" class="wz-hidden" data-src="/robot-add?embed=1" title="Add a robot" style="width:100%;height:900px;border:0"></iframe>
 <section class="panel" id="camPanel"><div class="panel-head"><div class="panel-title">▣ New camera</div><div class="live">RTSP</div></div>
 <div class="panel-body">
 <div class="wz-steps"><i id="st1" class="on">1 · Find</i><i id="st2">2 · Connect</i><i id="st3">3 · Check</i><i id="st4">4 · Add</i></div>
@@ -112,9 +117,14 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const msg=(id,t,cls)=>{const e=$(id);e.className='hud-msg '+(cls||'');e.textContent=t};
 let brands=[],manual=false,found=null;
-function mode(m){$('tabCam').classList.toggle('on',m==='cam');$('tabRec').classList.toggle('on',m==='rec');
+function mode(m){[['tabCam','cam'],['tabRec','rec'],['tabDrone','drone'],['tabDock','dock'],['tabRobot','robot']].forEach(([t,k])=>$(t).classList.toggle('on',m===k));
   $('camPanel').classList.toggle('wz-hidden',m!=='cam');$('recPanel').classList.toggle('wz-hidden',m!=='rec');
-  history.replaceState(null,'',m==='rec'?'#recorder':'#camera')}
+  $('droneFrame').classList.toggle('wz-hidden',m!=='drone');$('dockFrame').classList.toggle('wz-hidden',m!=='dock');$('robotFrame').classList.toggle('wz-hidden',m!=='robot');
+  // The Drones and Robots tabs show the Add a drone / Add a robot pages (loaded the first time the tab is opened).
+  const f=m==='drone'?$('droneFrame'):m==='dock'?$('dockFrame'):m==='robot'?$('robotFrame'):null;if(f&&!f.src)f.src=f.dataset.src;
+  history.replaceState(null,'',{rec:'#recorder',drone:'#drones',dock:'#docks',robot:'#robots'}[m]||'#camera')}
+window.addEventListener('message',e=>{const h=e.data&&e.data.embedHeight;if(!h)return;
+  [$('droneFrame'),$('dockFrame'),$('robotFrame')].forEach(f=>{if(f.contentWindow===e.source)f.style.height=Math.max(500,h+20)+'px'})});
 function go(n){for(let i=1;i<=4;i++){$('step'+i).classList.toggle('wz-hidden',i!==n);$('st'+i).className=i===n?'on':(i<n?'done':'')}}
 function brandChanged(){const b=brands.find(x=>x.id===$('brand').value)||{};$('note').textContent=b.note||'';if(!$('user').dataset.touched)$('user').value=b.user||'';$('port').value=b.port||554}
 function toggleManual(){manual=!manual;$('simple').classList.toggle('wz-hidden',manual);$('manual').classList.toggle('wz-hidden',!manual);$('manualLink').textContent=manual?'Use brand + IP instead':'Enter full RTSP address instead'}
@@ -171,6 +181,6 @@ async function recAdd(){const cams=recFound.map((c,i)=>({sel:$('rc'+i).checked,n
 fetch('/api/setup/brands').then(r=>r.json()).then(d=>{brands=d.brands||[];
   $('recBrand').innerHTML=brands.filter(b=>['other','hikvision','dahua','reolink','uniview','ezviz'].includes(b.id)).map(b=>`<option value="${b.id}">${b.id==='other'?'Not sure: detect automatically':esc(b.label)}</option>`).join('');$('brand').innerHTML=brands.map(b=>`<option value="${b.id}">${esc(b.label)}</option>`).join('');$('brand').value='other';brandChanged()});
 $('user').addEventListener('input',()=>$('user').dataset.touched=1);
-if(location.hash==='#drone')location.replace('/drone-add?kind=rtmp');  // drones are added from the one Add a drone list
-usage();mode(location.hash==='#recorder'?'rec':'cam');
+if(location.hash==='#drone'){$('droneFrame').dataset.src='/drone-add?embed=1&kind=rtmp';history.replaceState(null,'','#drones')}
+usage();mode({'#recorder':'rec','#drones':'drone','#docks':'dock','#robots':'robot'}[location.hash]||'cam');
 </script>"""
