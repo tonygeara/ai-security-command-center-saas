@@ -94,14 +94,14 @@ BODY = r"""
 </div></section>
 </div></div>
 </main>
-<script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script><script src="/devicelayer.js"></script><script src="/mapsearch.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
 const fmtM=m=>m>=1000?(m/1000).toFixed(m%1000?1:0)+' km':m+' m';
 let data={detectors:[],seen:{},drones:[],events:[],cameras:[]},dets=[],adding=false,saveT=null,fitted=false,editing=0,dragDrone=null,dragMoved=false;
-const map=L.map('dtMap',{maxZoom:20}).setView([33.9,35.5],15);
+const map=L.map('dtMap',{maxZoom:20}).setView([33.9,35.5],15);if(window.deviceLayer)deviceLayer(map,{skip:['drone']});
 L.tileLayer('/tiles/sat/{z}/{x}/{y}',{maxZoom:20,maxNativeZoom:19}).addTo(map);
 const radarLayer=L.layerGroup().addTo(map),detLayer=L.layerGroup().addTo(map),droneLayer=L.layerGroup().addTo(map),hearLayer=L.layerGroup().addTo(map);
 // Radar look: green range rings and cross-lines, and a sweep turning once every 4 s (red while the detector sees an intruder).

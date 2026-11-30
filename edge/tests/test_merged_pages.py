@@ -77,3 +77,16 @@ def test_dashboard_shows_connected_devices_and_drone_tabs(client):
     assert "function dropRobot(" in client.get("/fleet").get_data(as_text=True)
     wiz = client.get("/setup/add").get_data(as_text=True)
     assert wiz.count('<span class="wz-tip">') == 5 and "Boston Dynamics Spot (Spot SDK)" in wiz and "Hanwha / Wisenet / Samsung" in wiz
+
+
+def test_every_map_shows_the_other_devices(client):
+    """V11.31.0: /devicelayer.js draws drones, docks, robots and cameras on every map tab (robots on Detector drones too),
+    skipping what each page already draws itself."""
+    js = client.get("/devicelayer.js").get_data(as_text=True)
+    assert "window.deviceLayer" in js and "edgeMarks(map" in js
+    want = {"/drone-detector": "{skip:['drone']}", "/drone-control": "{skip:['drone','dock']}", "/robots": "{skip:['robot']}",
+            "/fleet": "{skip:['drone','dock','robot']}", "/coverage": "{skip:['camera']}", "/safety": "{}", "/maps": "{}",
+            "/virtual-drones": "{skipVirtual:true}", "/satellite": "{}"}
+    for page, opts in want.items():
+        html = client.get(page).get_data(as_text=True)
+        assert '<script src="/devicelayer.js"></script>' in html and f"deviceLayer(map,{opts})" in html, page

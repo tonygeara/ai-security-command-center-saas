@@ -85,7 +85,7 @@ BODY = r"""
 </div></section>
 </div></div>
 </main>
-<script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script><script src="/devicelayer.js"></script><script src="/mapsearch.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -100,7 +100,7 @@ function dayStr(daysAgo){const d=new Date(Date.now()-daysAgo*86400000);return d.
 function wmts(def,date,opts){return L.tileLayer(`${GIBS}/wmts/epsg3857/best/${def[0]}/default/${date}/${def[1]}/{z}/{y}/{x}.${def[2]}`,
   Object.assign({maxNativeZoom:def[3],maxZoom:14,bounds:[[-85,-180],[85,180]],attribution:'NASA GIBS'},opts||{}))}
 
-const map=L.map('satMap',{worldCopyJump:true,minZoom:2,maxZoom:14}).setView([33.9,35.5],7);
+const map=L.map('satMap',{worldCopyJump:true,minZoom:2,maxZoom:14}).setView([33.9,35.5],7);if(window.deviceLayer)deviceLayer(map,{});
 let base=null,overlay=null;
 function draw(){
   const date=dayStr(view.days_ago);

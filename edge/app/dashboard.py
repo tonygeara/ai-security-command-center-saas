@@ -187,7 +187,7 @@ TELEGRAM_DEFAULTS = {
 }
 
 PORT = int(os.environ.get("AI_SECURITY_PORT", "8080"))
-APP_VERSION = "V11.30.0"
+APP_VERSION = "V11.31.0"
 
 DISPLAY_SECONDS = 7
 SPEECH_COOLDOWN = 300
@@ -2401,7 +2401,7 @@ import virtual_drone
 from virtual_drone import VirtualDrone  # noqa: E402
 import satview as satellite_mod
 import dronedetect as dronedetect_mod
-import pages.satellite, pages.detector, pages.dialogs, pages.drone_control, pages.drone_grid, pages.virtual_drones, pages.drone_add, pages.fleet, pages.device_wizard, pages.maps, pages.safety, pages.live4d, pages.mapsearch, pages.coverage, pages.alarms, pages.replay, pages.reports, pages.robot_add, pages.robots, pages.dock_setup, pages.edgemarks  # noqa: E401
+import pages.satellite, pages.detector, pages.dialogs, pages.drone_control, pages.drone_grid, pages.virtual_drones, pages.drone_add, pages.fleet, pages.device_wizard, pages.maps, pages.safety, pages.live4d, pages.mapsearch, pages.coverage, pages.alarms, pages.replay, pages.reports, pages.robot_add, pages.robots, pages.dock_setup, pages.edgemarks, pages.devicelayer  # noqa: E401
 import users as user_accounts
 import web_access
 import web_records
@@ -10426,6 +10426,11 @@ def api_geocode():
 @app.route("/mapsearch.js")
 def mapsearch_js():
     return Response(pages.mapsearch.JS, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.route("/devicelayer.js")
+def devicelayer_js():
+    return Response(pages.devicelayer.JS, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.route("/edgemarks.js")

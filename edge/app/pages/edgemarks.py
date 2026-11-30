@@ -1,6 +1,6 @@
 """Devices outside a map's view (served as /edgemarks.js; needs Leaflet first).
 
-edgeMarks(map, items) puts a chip at the map's edge for every item outside the view, pointing towards it with its name and
+edgeMarks(map, items[, key]) puts a chip at the map's edge for every item outside the view, pointing towards it with its name and
 distance; clicking the chip moves the map to it. items: [{label, lat, lon, color, zoom}]. Call it again with the new list
 whenever the positions change; the chips follow by themselves when the map is moved or zoomed.
 """
@@ -34,9 +34,12 @@ JS = r"""
       L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
       el.addEventListener('click',()=>map.setView([it.lat,it.lon],Math.max(map.getZoom(),it.zoom||17)));
       host.appendChild(el)})}
-  window.edgeMarks=function(map,items){
+  // key: several layers of one map can each give their own list (the page's own devices, the all-devices layer).
+  window.edgeMarks=function(map,items,key){
     if(!map._edgeHost){const h=document.createElement('div');h.className='edge-host';map.getContainer().appendChild(h);map._edgeHost=h;
-      map.on('move zoom resize',()=>paint(map))}
-    map._edgeItems=items||[];paint(map)};
+      map._edgeSets={};map.on('move zoom resize',()=>paint(map))}
+    map._edgeSets[key||'main']=items||[];
+    const seen=new Set();map._edgeItems=[].concat(...Object.values(map._edgeSets)).filter(it=>{const k=it.label+'|'+it.lat+'|'+it.lon;if(seen.has(k))return false;seen.add(k);return true});
+    paint(map)};
 })();
 """

@@ -30,12 +30,12 @@ BODY = r"""
 <div class="rb-list" id="rbList"><div class="muted">Loading…</div></div>
 </div>
 </main>
-<script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script><script src="/edgemarks.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script><script src="/devicelayer.js"></script><script src="/mapsearch.js"></script><script src="/edgemarks.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string inside an onclick="…" attribute
-const map=L.map('rbMap',{maxZoom:21}).setView([20,0],2);
+const map=L.map('rbMap',{maxZoom:21}).setView([20,0],2);if(window.deviceLayer)deviceLayer(map,{skip:['robot']});
 L.tileLayer('/tiles/sat/{z}/{x}/{y}',{maxZoom:21,maxNativeZoom:19}).addTo(map);
 if(window.addMapSearch)try{addMapSearch(map)}catch(e){}
 const zoneL=L.layerGroup().addTo(map),botL=L.layerGroup().addTo(map),edL=L.layerGroup().addTo(map);
