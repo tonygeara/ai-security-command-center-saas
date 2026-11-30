@@ -45,10 +45,10 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
 
 ## Where we left off (30 November 2026)
 
-- **TO PUT BACK: the drones' 500 m distance-from-home limit**, switched off for now on the owner's request (23 Nov,
-  V11.19.0): `DRONE_LIMITS["max_distance_m"] = None` in `edge/app/dashboard.py` (set it back to 500; checks, the Drone
-  page ring and text follow; update `test_distance_from_home_limit_is_off_for_now`). A reminder to the owner is scheduled
-  for 30 Nov 2026 (scheduled task "Re-add the 500 m drone distance limit"). Also on the Capabilities doc improvements list.
+- **The drones' 500 m distance-from-home limit stays OFF** (switched off 23 Nov, V11.19.0, on the owner's request;
+  `DRONE_LIMITS["max_distance_m"] = None` in `edge/app/dashboard.py`, test `test_distance_from_home_limit_is_off_for_now`).
+  On 30 Nov the owner decided to leave it off and **not to be reminded again**: don't raise it; put it back (500) only if
+  the owner asks. The one-off reminder task fired 30 Nov and is disabled. Still on the Capabilities improvements list.
 - **TO DO BY THE OWNER: verify an email domain for the reports** (Capabilities improvement 14). Reports by email are
   released (V11.27.0), but Resend's test sender only reaches the Resend account's own address: verify the website's domain
   in Resend and set `REPORT_FROM_EMAIL` (e.g. `AI Security Command Center <reports@…>`) as a secret of the edge-sync
