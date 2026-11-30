@@ -53,6 +53,19 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   released (V11.27.0), but Resend's test sender only reaches the Resend account's own address: verify the website's domain
   in Resend and set `REPORT_FROM_EMAIL` (e.g. `AI Security Command Center <reports@…>`) as a secret of the edge-sync
   function. Until then PCs say "email is not set up yet by your provider". The page-tour list of 28 Nov is otherwise done.
+- Released and approved 29 Nov (PR #81, release `edge-v11.30.0`): Edge **V11.30.0**: Dashboard shows only connected devices:
+  the "Cameras & drones" panel (`multiGridPanel`) removed (its script still runs the feed switches; `if (!grid) return`); the
+  drone live feed shows only drones with `drone_connected || phone_connected` (panel hidden when none); the Fleet card
+  (`pages/fleet.py` CARD, "Fleet · connected devices") lists connected drones, online docks, connected robots (placed or not)
+  and cameras sending a picture (`/api/fleet` → `cameras` from `_fleet_cameras()`, Frigate stats cached 10 s, positions from
+  `camera_locations`; `robots_unplaced`); click → map goes there (`flcGo`); "+ Add device" (`addDeviceBtn`) → `/setup/add`.
+  **Edge chips** for devices out of view (`/edgemarks.js`, `pages/edgemarks.py`, `edgeMarks(map, items)`) on the Fleet card,
+  Fleet page and Robots page. **Drone tabs** (`DRONE_TABS`, `drone_tabs()` in `hud_topbar`: Drone control, Grid view
+  (`active="drone_grid"`), Virtual drones, 3D maps, Flight safety); Virtual drones left `HUD_NAV_ITEMS` (`NAV_ALIAS`).
+  **Drag robots** (Robots page and Fleet map, `dropRobot`): Walk there (goto) or Move it there now / It is really here
+  (place at the drop, current heading). **Devices hover lists** (`.wz-tip` on each tab: ready / on request / auto-detect).
+  Owner asked 29 Nov whether detectors can detect robots: not yet (Detector drones looks for drones only; possible next
+  step: show our robots on the detector map and a camera model trained on robots for unknown ones).
 - Released and approved 29 Nov (PR #79, release `edge-v11.29.1`): Edge **V11.29.1**, bug fixes from a system check:
   positions are checked everywhere (`_latlon()` in `dashboard.py`, `robots.map_point()`; NaN / Infinity / out of range refused,
   they slipped past distance limits and made `/api/robots` / `/api/fleet` invalid JSON; `_StrictJSON` provider refuses NaN
@@ -239,7 +252,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   for 14 days (`organizations.trial_ends_at`), then PCs switch off and refuse sign-in (edge-agent-control v17,
   edge-sync v6, now v7) and the portal only shows `/choose-plan` (Stripe) until a plan is paid; one trial per email
   (`trial_emails`, manage-users v6). Real Stripe payment through `/choose-plan` not yet tested.
-- V11.29.1 approved for Normal clients (29 Nov); doumith is on **Normal**.
+- V11.30.0 approved for Normal clients (29 Nov); doumith is on **Normal**.
 - Gran Canaria tender XP1130/2025 (Lot 4): questions only via the Plataforma (deadline passed 20 Nov); bids close 1 Dec.
 - Before that: Edge **V11.13.1** (21 Nov, release `edge-v11.13.1`; the V11.13.0 build failed on a Windows file-lock test
   and was never published, so V11.13.1 carries it):
@@ -288,7 +301,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   `edge/installer/saas-INSTALL.txt` (published with each release as `Online-INSTALL.txt`) the same; the repo copy
   was synced on main (PR #23) and reaches clients with the next release. There is no on-prem guide in Drive; the
   on-prem one is `edge/installer/onprem-INSTALL.txt`.
-- Features and Capabilities docs current on 29 Nov (V11.29.1 released and approved 29 Nov; 90 features; 31 capabilities, 20
+- Features and Capabilities docs current on 29 Nov (V11.30.0 released and approved 29 Nov; 90 features; 31 capabilities, 20
   improvements; DJI Dock support stays on the improvements list until the first real flight).
 - Decided: SaaS is the main product, on-prem for offline/no-cloud clients. Skipped for now: Phase 4
   (Lebanese plates, Arabic UI, WhatsApp, power-cut handling), the AI narrator.
