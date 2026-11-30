@@ -101,7 +101,7 @@ BODY = r"""
 <div id="rfMsg" class="hud-msg"></div></div></section>
 </div></div>
 </main>
-<script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script><script src="/devicelayer.js"></script><script src="/mapsearch.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -110,7 +110,7 @@ const post=(url,body,method)=>fetch(url,{method:method||'POST',headers:{'content
 function msg(id,t,ok){const e=$(id);e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t||''}
 const COLORS={airport:'#ff9a3c',airspace:'#b36bff'};
 let map=null,data=null,zoneLayer=null,acLayer=null,siteLayer=null,rfLayer=null,picking='',formsFilled=false,fitted=false;
-function initMap(){map=L.map('fsMap',{maxZoom:20}).setView([20,0],2);
+function initMap(){map=L.map('fsMap',{maxZoom:20}).setView([20,0],2);if(window.deviceLayer)deviceLayer(map,{});
   const sat=L.tileLayer('/tiles/sat/{z}/{x}/{y}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri'});
   const osm=L.tileLayer('/tiles/osm/{z}/{x}/{y}',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
   L.control.layers({'Street map':osm,'Satellite':sat}).addTo(map);if(window.addMapSearch&&addMapSearch(map))fitted=true;

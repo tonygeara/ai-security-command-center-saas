@@ -50,7 +50,7 @@ BODY = r"""
 <div class="fl-list" id="flList"><div class="muted">Loading…</div></div>
 </div>
 </main>
-<script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script><script src="/edgemarks.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script><script src="/devicelayer.js"></script><script src="/mapsearch.js"></script><script src="/edgemarks.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -59,7 +59,7 @@ const fmtM=m=>m==null?'–':m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m'
 const COL={patrol:'#25c7ff',response:'#ff9f43',watching:'#c18bff',backup:'#ffcf7a',standby:'#ffcf7a',flying:'#e9f8ff',ready:'#26ee89',offline:'#6d8b9d'};
 const TAG={patrol:'PATROL',response:'RESPONSE',watching:'WATCHING',backup:'BACKUP',standby:'BACKUP',flying:'FLYING',ready:'READY',offline:'OFFLINE'};
 let data={drones:[],docks:[]},filter='all',sel=new Set(),picking=null,edit=null,dragging=null,fitted=false,trails={};
-const map=L.map('flMap',{maxZoom:20}).setView([20,0],2);
+const map=L.map('flMap',{maxZoom:20}).setView([20,0],2);if(window.deviceLayer)deviceLayer(map,{skip:['drone','dock','robot']});
 L.tileLayer('/tiles/sat/{z}/{x}/{y}',{maxZoom:20,maxNativeZoom:19}).addTo(map);
 const detL=L.layerGroup().addTo(map),zoneL=L.layerGroup().addTo(map),routeL=L.layerGroup().addTo(map),droneL=L.layerGroup().addTo(map),editL=L.layerGroup().addTo(map);
 if(window.addMapSearch)addMapSearch(map);

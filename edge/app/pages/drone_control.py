@@ -245,7 +245,7 @@ between <input id="rFrom" type="time" style="width:110px"> and <input id="rTo" t
 <div id="dockMedia" style="margin-top:12px"></div>
 <div class="muted" id="dockSetupLink" style="margin-top:14px;display:none">Setting up a dock (keys, connecting it, registering, alarm launches, simulated docks): <a href="/setup/add#docks">Devices → Docks</a>.</div></div></section>
 </main>
-<script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script><script src="/devicelayer.js"></script><script src="/mapsearch.js"></script>
 <script>
 const DRONE='drone';
 {const f=window.fetch.bind(window);
@@ -313,7 +313,7 @@ document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();
     if(control||dkCtl)keys.add(e.code);else msg('Click “Keyboard control: OFF” to turn it ON first — then W/A/S/D and the arrow keys fly the drone.',false)}});
 document.addEventListener('keyup',e=>keys.delete(e.code));
-function initMap(lat,lon,zoom){if(map||typeof L==='undefined')return;map=L.map('dcMap',{zoomControl:true}).setView([lat,lon],zoom||18);
+function initMap(lat,lon,zoom){if(map||typeof L==='undefined')return;map=L.map('dcMap',{zoomControl:true}).setView([lat,lon],zoom||18);if(window.deviceLayer)deviceLayer(map,{skip:['drone','dock']});
   L.tileLayer('/tiles/osm/{z}/{x}/{y}',{maxZoom:20,attribution:'© OpenStreetMap'}).addTo(map);window.addMapSearch&&addMapSearch(map);
   trail=L.polyline([],{color:'#36cfff',weight:2}).addTo(map);
   map.on('click',e=>mapClick(e.latlng.lat,e.latlng.lng));drawNofly()}

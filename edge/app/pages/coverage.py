@@ -44,7 +44,7 @@ BODY = r"""
 <div class="muted" style="margin-bottom:6px">Set where each camera is on the Drone page. Here, set where it looks: <b>Point</b> then click the map in the direction it faces, or type the numbers.</div>
 <div id="camList"></div></div></section>
 </div></div></main>
-<script src="/vendor/leaflet/leaflet.js"></script><script src="/mapsearch.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script><script src="/devicelayer.js"></script><script src="/mapsearch.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -52,7 +52,7 @@ const jq=v=>esc(JSON.stringify(String(v??"")));  // a value as a JS string insid
 const post=(url,body)=>fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(async r=>{try{return await r.json()}catch(e){return {ok:false,error:'HTTP '+r.status}}});
 function msg(id,t,ok){const e=$(id);e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t||''}
 let map,heat,cones,marks,outlineLayer,sugLayer,spLayer,data=null,settings=null,mode='',draft=[],fitted=false;
-function initMap(){map=L.map('cvMap',{maxZoom:22}).setView([20,0],2);
+function initMap(){map=L.map('cvMap',{maxZoom:22}).setView([20,0],2);if(window.deviceLayer)deviceLayer(map,{skip:['camera']});
   const sat=L.tileLayer('/tiles/sat/{z}/{x}/{y}',{maxZoom:22,maxNativeZoom:19,attribution:'Imagery © Esri'}).addTo(map);
   const osm=L.tileLayer('/tiles/osm/{z}/{x}/{y}',{maxZoom:22,maxNativeZoom:19,attribution:'© OpenStreetMap'});
   L.control.layers({'Satellite':sat,'Street map':osm}).addTo(map);if(window.addMapSearch&&addMapSearch(map))fitted=true;
