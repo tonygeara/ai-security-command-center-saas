@@ -87,6 +87,7 @@ def test_every_map_shows_the_other_devices(client):
     want = {"/drone-detector": "{skip:['drone']}", "/drone-control": "{skip:['drone','dock']}", "/robots": "{skip:['robot']}",
             "/fleet": "{skip:['drone','dock','robot']}", "/coverage": "{skip:['camera']}", "/safety": "{}", "/maps": "{}",
             "/virtual-drones": "{skipVirtual:true}", "/satellite": "{}"}
+    want["/maps"] = "{skip:['drone']}"  # V11.31.1: the 3D maps page draws its own drones
     for page, opts in want.items():
         html = client.get(page).get_data(as_text=True)
         assert '<script src="/devicelayer.js"></script>' in html and f"deviceLayer(map,{opts})" in html, page

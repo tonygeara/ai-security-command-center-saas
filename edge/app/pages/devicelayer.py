@@ -40,7 +40,9 @@ JS = r"""
         .bindTooltip(esc(it.label),{permanent:it.kind!=='camera',direction:'right',offset:[10,0],className:'dvl-lbl'})
         .on('click',()=>{(window.top||window).location.href=it.open}).addTo(layer));
       if(o.edges!==false){await needEdges();if(window.edgeMarks)edgeMarks(map,items.map(it=>({label:it.label,lat:it.lat,lon:it.lon,color:it.color,zoom:it.zoom})),'devices')}}
-    load();const t=setInterval(load,o.every||4000);
+    // Paused while the browser tab is hidden; refreshed as soon as it is shown again.
+    load();const t=setInterval(()=>{if(!document.hidden)load()},o.every||4000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
     return {layer,reload:load,stop:()=>clearInterval(t)}};
 })();
 """

@@ -73,7 +73,7 @@ const STATUS={planned:'Planned',flying:'Flying',captured:'Images ready',queued:'
 const BUSY=['queued','starting','uploading','processing','downloading'];
 let map=null,drawing=false,corners=[],drawLayer=null,planLayer=null,selLayer=null,orthoLayer=null,plan=null,data={maps:[],drones:[]},sel=null,planTimer=null,centred=false;
 function msg(id,t,ok){const e=$(id);e.className='hud-msg '+(ok===true?'ok':ok===false?'bad':'');e.textContent=t||''}
-function initMap(){map=L.map('mpMap',{maxZoom:22}).setView([20,0],2);if(window.deviceLayer)deviceLayer(map,{});
+function initMap(){map=L.map('mpMap',{maxZoom:22}).setView([20,0],2);if(window.deviceLayer)deviceLayer(map,{skip:['drone']});
   const sat=L.tileLayer('/tiles/sat/{z}/{x}/{y}',{maxZoom:22,maxNativeZoom:19,attribution:'Imagery © Esri'}).addTo(map);
   const osm=L.tileLayer('/tiles/osm/{z}/{x}/{y}',{maxZoom:22,maxNativeZoom:19,attribution:'© OpenStreetMap'});
   L.control.layers({'Satellite':sat,'Street map':osm}).addTo(map);if(window.addMapSearch&&addMapSearch(map))centred=true;
