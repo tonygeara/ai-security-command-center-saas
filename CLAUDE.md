@@ -43,7 +43,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   repo copies identical to what is deployed (`supabase/functions/*/license.ts` copies must match).
 - Run the edge tests before merging: `edge/tests` (pytest, ~12 minutes; on Linux stub `winsound`).
 
-## Where we left off (29 November 2026)
+## Where we left off (30 November 2026)
 
 - **TO PUT BACK: the drones' 500 m distance-from-home limit**, switched off for now on the owner's request (23 Nov,
   V11.19.0): `DRONE_LIMITS["max_distance_m"] = None` in `edge/app/dashboard.py` (set it back to 500; checks, the Drone
@@ -53,6 +53,13 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   released (V11.27.0), but Resend's test sender only reaches the Resend account's own address: verify the website's domain
   in Resend and set `REPORT_FROM_EMAIL` (e.g. `AI Security Command Center <reports@…>`) as a secret of the edge-sync
   function. Until then PCs say "email is not set up yet by your provider". The page-tour list of 28 Nov is otherwise done.
+- Released and approved 30 Nov (PR #83, release `edge-v11.31.0`): Edge **V11.31.0**: every device on every map.
+  `/devicelayer.js` (`pages/devicelayer.py`, `deviceLayer(map, {skip, except, skipVirtual, edges})`) draws drones, DJI
+  Docks, robots and cameras with a position from `/api/fleet` every 4 s (labelled, offline grey, click → its page, edge chips
+  under key "devices"); `edgeMarks(map, items, key)` merges chip lists per map. Added after `L.map(...)` on Detector drones
+  (skip drone; our robots show there, still no robot detection), Drone (skip drone, dock), Robots (skip robot), Fleet (skip
+  drone, dock, robot), Coverage (skip camera), Virtual drones (skipVirtual), Satellite, Flight safety, 3D maps. Test
+  `test_every_map_shows_the_other_devices`.
 - Released and approved 29 Nov (PR #81, release `edge-v11.30.0`): Edge **V11.30.0**: Dashboard shows only connected devices:
   the "Cameras & drones" panel (`multiGridPanel`) removed (its script still runs the feed switches; `if (!grid) return`); the
   drone live feed shows only drones with `drone_connected || phone_connected` (panel hidden when none); the Fleet card
@@ -252,7 +259,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   for 14 days (`organizations.trial_ends_at`), then PCs switch off and refuse sign-in (edge-agent-control v17,
   edge-sync v6, now v7) and the portal only shows `/choose-plan` (Stripe) until a plan is paid; one trial per email
   (`trial_emails`, manage-users v6). Real Stripe payment through `/choose-plan` not yet tested.
-- V11.30.0 approved for Normal clients (29 Nov); doumith is on **Normal**.
+- V11.31.0 approved for Normal clients (30 Nov); doumith is on **Normal**.
 - Gran Canaria tender XP1130/2025 (Lot 4): questions only via the Plataforma (deadline passed 20 Nov); bids close 1 Dec.
 - Before that: Edge **V11.13.1** (21 Nov, release `edge-v11.13.1`; the V11.13.0 build failed on a Windows file-lock test
   and was never published, so V11.13.1 carries it):
@@ -301,7 +308,7 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   `edge/installer/saas-INSTALL.txt` (published with each release as `Online-INSTALL.txt`) the same; the repo copy
   was synced on main (PR #23) and reaches clients with the next release. There is no on-prem guide in Drive; the
   on-prem one is `edge/installer/onprem-INSTALL.txt`.
-- Features and Capabilities docs current on 29 Nov (V11.30.0 released and approved 29 Nov; 90 features; 31 capabilities, 20
+- Features and Capabilities docs current on 30 Nov (V11.31.0 released and approved 30 Nov; 90 features; 31 capabilities, 20
   improvements; DJI Dock support stays on the improvements list until the first real flight).
 - Decided: SaaS is the main product, on-prem for offline/no-cloud clients. Skipped for now: Phase 4
   (Lebanese plates, Arabic UI, WhatsApp, power-cut handling), the AI narrator.
