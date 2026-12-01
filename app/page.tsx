@@ -11,7 +11,7 @@ const features = [
 ];
 export default function Home(){return <main className="flightLanding" id="top">
 <a className="skipLink" href="#content">Skip to content</a>
-<header className="flightHeader"><a className="flightBrand" href="/" aria-label="AI Security Command Center home"><span className="brandMark" aria-hidden="true">⌘</span><span>AI SECURITY<small>COMMAND CENTER</small></span></a><nav aria-label="Main navigation"><a href="#operations">Operations</a><a href="#demo">See it in action</a><a href="#workflow">How it works</a><a href="#readiness">Compatibility</a><a className="flightButton compact" href="#request-demo">Request a demo ↗</a></nav></header>
+<header className="flightHeader"><a className="flightBrand" href="/" aria-label="AI Security Command Center home"><span className="brandMark" aria-hidden="true">⌘</span><span>AI SECURITY<small>COMMAND CENTER</small></span></a><nav aria-label="Main navigation"><a href="#operations">Operations</a><a href="#robot-fleet-management">Robot fleets</a><a href="#demo">See it in action</a><a href="#workflow">How it works</a><a href="#readiness">Compatibility</a><a className="flightButton compact" href="#request-demo">Request a demo ↗</a></nav></header>
 <section className="flightHero" id="content"><div><p className="flightEyebrow">● DRONE OPERATIONS + AI SECURITY</p><h1>Your site.<br/>Your fleet.<br/><em>One command center.</em></h1><p className="flightLead">Bring drone patrols, live video, telemetry and AI security into one local operating picture. Plan with purpose. Stay in control.</p><div className="flightActions"><a className="flightButton" href="#request-demo">Request a demo ↗</a><a className="flightTextLink" href="#operations">Explore operations ↓</a></div><p className="heroFoot">WINDOWS EDGE AGENT / COMPATIBLE DRONE LINK / PILOT OVERSIGHT</p></div><figure className="operationsPreview dashboardHero"><div className="previewTop"><span>COMMAND CENTER DASHBOARD</span><b>ILLUSTRATIVE PREVIEW</b></div><a href="#demo" aria-label="Watch the Command center dashboard video"><Image src="/images/command-centre-dashboard-hero.jpg" alt="Command center dashboard from the video, showing drone video, site activity and AI identification panels" width={1280} height={720} priority sizes="(max-width: 800px) 90vw, 50vw"/></a><figcaption>Main dashboard from the Command center video. Illustrative concept.</figcaption></figure></section>
 <div className="flightStrip" aria-label="Platform capabilities"><span>FLEET VISIBILITY</span><span>SAVED ROUTES</span><span>SCHEDULED PATROLS</span><span>LIVE TELEMETRY</span><span>LOCAL AI</span></div>
 <section className="flightSection" id="operations"><div className="sectionIntro"><div><p className="flightEyebrow">01 / THE OPERATING PICTURE</p><h2>From the perimeter<br/>to the bigger picture.</h2></div><p>Connect the tools that help your team see, plan and respond. Drone operations live in the Windows dashboard; your cloud portal keeps account and device setup together.</p></div><div className="capabilityGrid">{features.map(([n,title,description])=><article key={n}><span className="capabilityNumber">{n}<span aria-hidden="true">↗</span></span><h3>{title}</h3><p>{description}</p></article>)}</div></section>
@@ -37,6 +37,21 @@ export default function Home(){return <main className="flightLanding" id="top">
       <figcaption className="droneDetectionCaption">Illustrative drone detection demo 2</figcaption>
     </figure>
   </div>
+</section>
+<section className="flightSection dockIntegration" id="robot-fleet-management" aria-labelledby="robot-fleet-management-title">
+  <div className="dockIntegrationIntro">
+    <p className="flightEyebrow">HUMANOID &amp; ROBOT DOG OPERATIONS</p>
+    <h2 id="robot-fleet-management-title">Human &amp; Robot Fleet Management</h2>
+    <p className="flightLead">Explore the concept of managing humanoid robots and quadruped robot fleets alongside security cameras and drones from one command center. Bring compatible robot status, video feeds, patrol planning and operator alerts into a unified view.</p>
+    <p className="flightLead">Real-world robot integration, remote control and autonomous patrols depend on each manufacturer's API, approved hardware, site setup and human supervision.</p>
+  </div>
+  <figure className="dockIntegrationVideo">
+    <video controls playsInline preload="metadata" aria-label="Illustrative human and robot fleet management video">
+      <source src="https://media.base44.com/videos/public/6ae7dae3ab737cda4606646f/c39696c881e002860da711840b079322_gemini_generated_video_1b964b82.mp4" type="video/mp4"/>
+      Your browser does not support embedded video. <a href="https://media.base44.com/videos/public/6ae7dae3ab737cda4606646f/c39696c881e002860da711840b079322_gemini_generated_video_1b964b82.mp4">Watch the robot fleet management video</a>
+    </video>
+    <figcaption className="droneDetectionCaption">Illustrative concept video — humanoid and quadruped robot fleet management</figcaption>
+  </figure>
 </section>
 <section className="flightSection dockIntegration" id="dji-dock-4" aria-labelledby="dock-integration-title">
   <div className="dockIntegrationIntro">
