@@ -187,7 +187,7 @@ TELEGRAM_DEFAULTS = {
 }
 
 PORT = int(os.environ.get("AI_SECURITY_PORT", "8080"))
-APP_VERSION = "V11.31.0"
+APP_VERSION = "V11.32.0"
 
 DISPLAY_SECONDS = 7
 SPEECH_COOLDOWN = 300
@@ -5070,6 +5070,7 @@ def _drone_session(conn, addr):
         link.update({"conn": conn, "device": str(hello.get("device", ""))[:80], "connected_at": time.time(),
                      "telemetry": {}, "tel_at": 0.0, "error": ""})
         _drone_event(f"Phone connected: {link['device'] or addr[0]}", slot)
+    _phones_looking.pop(str(addr[0]), None)  # paired now: no longer "looking for a PC"
     conn.settimeout(5)  # telemetry arrives 5x per second; silence means the link is gone
     _drone_send({"t": "welcome", "rtmp": f"rtmp://{_lan_ip()}:1935/{slot}", "limits": DRONE_LIMITS}, slot)
     try:
@@ -5165,7 +5166,28 @@ def discovery_answer(data, sender_ip, local_ip=None):
             _drone_event(f"Phone at {sender_ip} found this PC again at {host}", slot)
             return json.dumps({"t": "here", "id": tid, "host": host, "port": DRONE_LINK_PORT, "sig": sig},
                               separators=(",", ":")).encode()
+    _phone_seen(sender_ip)
     return None
+
+
+# Drone Link phones that looked for a PC but hold no pairing code of this one (new phones, or paired elsewhere):
+# "Scan for drones" lists them so an admin can add a DJI drone and pair the phone with its QR code.
+PHONE_SEEN_SECONDS = 120
+_phones_looking = {}
+
+
+def _phone_seen(ip):
+    now = time.time()
+    for k in [k for k, t in _phones_looking.items() if now - t > PHONE_SEEN_SECONDS]:
+        _phones_looking.pop(k, None)
+    if len(_phones_looking) < 64:
+        _phones_looking[str(ip)] = now
+
+
+def phones_looking():
+    now = time.time()
+    return [{"address": ip, "seen_s": int(now - t)} for ip, t in sorted(_phones_looking.items(), key=lambda x: -x[1])
+            if now - t <= PHONE_SEEN_SECONDS]
 
 
 discovery_state = {"bound": threading.Event(), "port": None, "error": ""}
@@ -5677,6 +5699,41 @@ def api_mavlink_scan():
     except ImportError:
         return jsonify({"ok": False, "error": "MAVLink support is not installed on this PC."}), 500
     return jsonify({"ok": True, "found": found, "ports": ports})
+
+
+@app.route("/api/drone/scan", methods=["POST"])
+def api_drone_scan():
+    """Admins: the one "Search for drones" button. Looks about 6 s for every kind of drone the PC can add:
+    MAVLink aircraft (PX4, ArduPilot, others) on the usual UDP ports, DJI Docks that connected but aren't registered,
+    and Drone Link phones looking for a PC they aren't paired with. Each result says how to add it."""
+    data = request.get_json(silent=True) or {}
+    ports = [int(p) for p in (data.get("ports") or mavlink_bridge.DEFAULT_SCAN_PORTS) if str(p).isdigit() and 1024 <= int(p) <= 65535][:8]
+    busy = {int(d.connection.rsplit(":", 1)[1]) for d in mavlink_drones.values() if d.connection.startswith(("udpin", "udp:"))}
+    found, notes = [], []
+    try:
+        seconds = min(max(float(data.get("seconds") or 6), 1.0), 10.0)
+    except (TypeError, ValueError):
+        seconds = 6.0
+    try:
+        for x in mavlink_bridge.scan(ports, seconds=seconds, busy=busy):
+            if x.get("vehicle") in robotscan.ROVER_TYPES.values():
+                continue  # ground and water vehicles are robots: Add Robot finds them
+            found.append({"kind": "mavlink", "model": x["model"], "name": x["model"],
+                          "detail": f"System {x['sysid']} · from {x.get('address') or '?'} · UDP port {x['port']}",
+                          "connection": x["connection"]})
+    except ImportError:
+        notes.append("MAVLink support is not installed on this PC, so PX4 / ArduPilot drones can't be found.")
+    if dock_allowed():
+        for x in dock_hub.snapshot()["found"]:
+            model = str(x.get("model") or "DJI Dock")
+            drone = f" with {x['drone_model']}" if x.get("drone_model") else ""
+            found.append({"kind": "dock", "model": model + drone, "name": model, "sn": x.get("sn"),
+                          "detail": f"Serial number {x.get('sn')} · connected to this PC, not added yet"})
+    for p in phones_looking():
+        found.append({"kind": "phone", "model": "DJI drone (Drone Link phone)", "name": "DJI drone", "address": p["address"],
+                      "detail": f"Phone at {p['address']} is looking for a PC it isn't paired with · seen {p['seen_s']} s ago"})
+    audit_record("drone: network searched", detail={"found": len(found)})
+    return jsonify({"ok": True, "found": found, "ports": ports, "notes": notes})
 
 
 DRONE_ADD_PAGE = hud_page("Add a drone", pages.drone_add.BODY, active="drone")

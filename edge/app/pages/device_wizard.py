@@ -52,7 +52,7 @@ BODY = r"""
 <em>ALSO</em>Other recorders that give RTSP streams: choose “Not sure: detect automatically”.</span></button>
 <button class="wz-tab" id="tabDrone" onclick="mode('drone')"><b>✈ Drones</b><span>DJI, PX4, ArduPilot, virtual…</span><span class="wz-tip"><em>READY</em>DJI drones through the Drone Link app (Mini, Air, Mavic, Matrice); any DJI drone's video through the DJI Fly live stream; PX4, ArduPilot and other MAVLink / MAVSDK drones; virtual drones.
 <em>ON REQUEST</em>Azur Drones, Asylon, Nightingale Security, Percepto, Sunflower Labs, Autel, FlytBase, ROS 2.
-<em>AUTO-DETECT</em>Others: finds MAVLink drones on the network.</span></button>
+<em>AUTO-DETECT</em>Search for drones: one button finds PX4 / ArduPilot (MAVLink) drones, DJI Docks and Drone Link phones.</span></button>
 <button class="wz-tab" id="tabDock" onclick="mode('dock')"><b>🛬 Docks</b><span>DJI Dock 2, 3 and 4 setup</span><span class="wz-tip"><em>READY</em>DJI Dock 2 (Matrice 3D / 3TD), Dock 3 (Matrice 4D / 4TD) and Dock 4 (Matrice 5TD, through its O4 Ground Station), connected through DJI Cloud API. Needs the DJI Docks licence feature; set up by an admin.
 <em>ALSO</em>Simulated Dock 3 and Dock 4 to try it.
 <em>ON REQUEST</em>Other docks (Autel EVO Nest, FlytBase) under Drones.</span></button>
