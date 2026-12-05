@@ -54,13 +54,15 @@ def mav(d, client):
             client.delete(f"/api/mavlink/{s}")
 
 
-def test_page_lists_drone_kinds_with_others_last(client):
+def test_page_lists_drone_kinds_and_one_search_button(client):
     html = client.get("/drone-add").get_data(as_text=True)
     for kind in ("PX4", "ArduPilot", "Azur Drones", "Asylon", "Nightingale Security", "Percepto", "Sunflower Labs",
-                 "Autel Robotics", "FlytBase", "ROS 2", "Others (find it automatically)"):
+                 "Autel Robotics", "FlytBase", "ROS 2"):
         assert kind in html
     kinds = html.split("const KINDS=[", 1)[1].split("];", 1)[0]
-    assert kinds.rstrip().rstrip(",").splitlines()[-1].lstrip().startswith("{k:'others'")
+    assert "k:'others'" not in kinds  # no separate "Others" search: one button finds every kind
+    assert html.count('id="scanBtn"') == 1 and "Search for drones" in html and "post('/api/drone/scan')" in html
+    assert "/api/mavlink/scan" not in html and 'id="addAllBtn"' in html
     assert "location.href='/drone-add'" in client.get("/drone-control").get_data(as_text=True)
 
 
@@ -80,6 +82,52 @@ def test_others_scan_finds_and_names_the_drone(d, client):
     assert r["ok"] and len(r["found"]) == 1, r
     f = r["found"][0]
     assert f["model"] == "PX4 quadcopter" and f["connection"] == f"udpin:0.0.0.0:{port}" and f["port"] == port
+
+
+def test_one_search_finds_every_kind_and_adds_them(d, client, monkeypatch):
+    """Search for drones: a PX4 drone (MAVLink), a DJI Dock that connected, a Drone Link phone looking for a PC; a
+    MAVLink rover is left to Add Robot. Add all adds the drone and the dock; the phone is paired on its own."""
+    monkeypatch.setattr(d, "dock_allowed", lambda: True)
+    port, rover_port = _udp_port(), _udp_port()
+    plane = FakeAircraft(port, HOME, autopilot=12).start()
+    rover = FakeAircraft(rover_port, HOME, autopilot=3, vehicle_type=10).start()
+    ask = json.dumps({"t": "where", "id": "f" * 16, "nonce": "0123456789abcdef"}).encode()
+    assert d.discovery_answer(ask, "192.168.5.77") is None  # not paired with this PC: stays silent, but is noted
+    sn = client.post("/api/docks/simulate", json={"lat": 45.5, "lon": -75.66}).get_json()["sn"]
+    added = None
+    try:
+        assert wait_until(lambda: [x for x in client.get("/api/docks").get_json()["found"] if x["sn"] == sn], 10)
+        r = client.post("/api/drone/scan", json={"ports": [port, rover_port], "seconds": 3}).get_json()
+        assert r["ok"], r
+        kinds = {x["kind"]: x for x in r["found"]}
+        assert [x["model"] for x in r["found"] if x["kind"] == "mavlink"] == ["PX4 quadcopter"]  # the rover is a robot
+        assert kinds["mavlink"]["connection"] == f"udpin:0.0.0.0:{port}"
+        assert kinds["dock"]["sn"] == sn and kinds["dock"]["model"].startswith("DJI Dock 3")
+        assert kinds["phone"]["address"] == "192.168.5.77"
+        added = client.post("/api/mavlink", json={"connection": kinds["mavlink"]["connection"], "name": "Found PX4"}).get_json()
+        assert added["ok"], added
+        assert client.post("/api/docks/register", json={"sn": sn, "name": "Found dock"}).get_json()["ok"]
+        r = client.post("/api/drone/scan", json={"ports": [port], "seconds": 1}).get_json()
+        assert not [x for x in r["found"] if x["kind"] in ("mavlink", "dock")]  # added ones aren't listed again
+        monkeypatch.setattr(d, "dock_allowed", lambda: False)
+        assert not [x for x in client.post("/api/drone/scan", json={"ports": [], "seconds": 1}).get_json()["found"] if x["kind"] == "dock"]
+    finally:
+        plane.stop = rover.stop = True
+        d._phones_looking.clear()
+        if added and added.get("ok"):
+            m = d.mavlink_drones.get(added["drone"])
+            m.armed = False
+            client.delete(f"/api/mavlink/{added['drone']}")
+        client.delete(f"/api/docks/{sn}")
+
+
+def test_phones_looking_are_forgotten(d, monkeypatch):
+    d._phones_looking.clear()
+    d._phone_seen("10.0.0.9")
+    assert [p["address"] for p in d.phones_looking()] == ["10.0.0.9"]
+    monkeypatch.setitem(d._phones_looking, "10.0.0.9", d.time.time() - d.PHONE_SEEN_SECONDS - 1)
+    assert d.phones_looking() == []
+    d._phones_looking.clear()
 
 
 def test_ardupilot_drone_flies_to_a_point_and_comes_home(d, client, mav):
@@ -159,6 +207,7 @@ def test_only_admins_add_mavlink_drones():
     import users
     assert not users.allowed("operator", "POST", "/api/mavlink")
     assert not users.allowed("operator", "POST", "/api/mavlink/scan")
+    assert not users.allowed("operator", "POST", "/api/drone/scan")
     assert not users.allowed("operator", "DELETE", "/api/mavlink/drone-m1")
     assert not users.allowed("operator", "POST", "/api/drone/integration-request")
     assert users.allowed("operator", "POST", "/api/drone/command")

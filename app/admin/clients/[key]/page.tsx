@@ -8,6 +8,7 @@ import FeatureToggle from "../../FeatureToggle";
 import DownloadLicense from "./DownloadLicense";
 import RevokeLicense from "./RevokeLicense";
 import RemoveButton from "../../RemoveButton";
+import PairDevice from "../../../portal/PairDevice";
 import UserManager from "../../../components/UserManager";
 import {BlockClient, PcName, PcSwitch, RenameClient, SourceSwitch} from "../../DeviceControls";
 
@@ -42,12 +43,13 @@ export default async function ClientPage({params}: {params: Promise<{key: string
   let saas: React.ReactNode = null;
   if(c.type === "saas" && c.org){
     const o = c.org, sub = data.subs.find(s => s.organization_id === o.id);
-    const [{data: overrides}, {data: defaults}, {data: upd}, {data: policy}, versions] = await Promise.all([
+    const [{data: overrides}, {data: defaults}, {data: upd}, {data: policy}, versions, {data: site}] = await Promise.all([
       supabase.from("feature_entitlements").select("feature_key,enabled,limit_value").eq("organization_id", o.id),
       supabase.from("plan_features").select("feature_key,enabled,limit_value").eq("plan_code", c.plan),
       supabase.from("organizations").select("update_channel,pinned_version").eq("id", o.id).maybeSingle(),
       supabase.from("edge_release_policy").select("approved_version").eq("id", 1).maybeSingle(),
-      edgeReleases()]);
+      edgeReleases(),
+      supabase.from("sites").select("id").eq("organization_id", o.id).limit(1).maybeSingle()]);
     const devices = data.devices.filter(d => d.organization_id === o.id), sources = data.sources.filter(s => s.organization_id === o.id);
     const users = data.users.filter(u => u.organization_id === o.id);
     saas = <>
@@ -57,8 +59,7 @@ export default async function ClientPage({params}: {params: Promise<{key: string
           {o.status === "trial" && o.trial_ends_at && <p className={Date.parse(o.trial_ends_at) < Date.now() ? "locked" : "muted"}>
             {Date.parse(o.trial_ends_at) < Date.now() ? "Free trial ended on " : "Free trial (Business plan) ends on "}{new Date(o.trial_ends_at).toLocaleDateString()}
             {Date.parse(o.trial_ends_at) < Date.now() ? ": their PCs are paused and the portal only shows Choose a plan. Set the account active to give them more time." : ""}</p>}
-          <p className="muted">{sub?.provider_subscription_id ? "Paid via Stripe" : "No Stripe subscription"}{sub?.current_period_end ? ` · period ends ${String(sub.current_period_end).slice(0, 10)}` : ""}{sub?.cancel_at_period_end ? " · cancels at period end" : ""}</p>
-          <p><a className="btn small" href={"/portal?organization=" + encodeURIComponent(o.id)}>Open their dashboard</a></p></article>
+          <p className="muted">{sub?.provider_subscription_id ? "Paid via Stripe" : "No Stripe subscription"}{sub?.current_period_end ? ` · period ends ${String(sub.current_period_end).slice(0, 10)}` : ""}{sub?.cancel_at_period_end ? " · cancels at period end" : ""}</p></article>
         <article className="card"><h3>Feature access</h3>{FEATURES.map(([k, label]) => {
           const ov = overrides?.find(e => e.feature_key === k), def = defaults?.find(e => e.feature_key === k), lim = ov?.limit_value ?? def?.limit_value;
           // Until "Fly drone from PC" is set for a client, the PC allows flying whenever Drone live is on.
@@ -72,6 +73,9 @@ export default async function ClientPage({params}: {params: Promise<{key: string
             versions={versions} approved={policy?.approved_version ?? null}/></article>
       </section>
       <h2>PCs (Edge Agents)</h2>
+      <article className="card"><h3>Pair a Windows PC for this client</h3>
+        <p className="muted">Install the program on the client&apos;s PC, create its admin account, then type this one-time code on the PC&apos;s pairing page. The PC joins {o.name}. Camera passwords stay on the PC.</p>
+        <PairDevice orgId={o.id} siteId={site?.id}/></article>
       <div className="card tableWrap"><table className="adminTable"><thead><tr><th>PC</th><th>Status</th><th>Version</th><th>Cameras & drones</th><th></th></tr></thead><tbody>
         {devices.map(d => { const on = isOnline(d), srcs = sources.filter(s => s.edge_device_id === d.id); return <tr key={d.id}>
           <td><PcName id={d.id} name={d.device_name || ""}/><div className="muted">{d.platform} {d.last_ip ? "· " + d.last_ip : ""}</div></td>
@@ -82,7 +86,7 @@ export default async function ClientPage({params}: {params: Promise<{key: string
             confirmText={`Remove PC "${d.device_name || "Unnamed PC"}"${on ? " (it is ONLINE now and will stop working)" : ""} and its ${srcs.length} camera(s)/drone(s)?
 
 It can be paired again later with a new code.`}/></div></td></tr>; })}
-        {!devices.length && <tr><td colSpan={5} className="muted">No PC paired yet. The client pairs one from their portal (“Pair a Windows Edge Agent”).</td></tr>}
+        {!devices.length && <tr><td colSpan={5} className="muted">No PC paired yet. Pair one with the code above, or the client&apos;s admin pairs it from their portal (“Pair a Windows Edge Agent”).</td></tr>}
         {sources.filter(s => !s.edge_device_id).map(s => <tr key={s.id}><td colSpan={3} className="muted">Not linked to a PC</td><td>{s.source_type === "drone" ? "✈" : "▣"} {s.name}</td></tr>)}
       </tbody></table></div>
       <h2>Users</h2>
@@ -97,6 +101,7 @@ It can be paired again later with a new code.`}/></div></td></tr>; })}
       {["suspended", "revoked", "cancelled"].includes(c.status) && <span className="badge locked" style={{marginLeft: 8}}>{c.status.toUpperCase()}</span>}
       <h1>{c.name}</h1><p className="muted">{[c.company, c.location].filter(Boolean).join(" · ") || "No company / location yet"}</p></div>
       <div className="portalActions">
+        {c.type === "saas" && c.orgId && <a className="btn" href={"/portal?organization=" + encodeURIComponent(c.orgId)}>Open their dashboard</a>}
         {c.type === "onprem" && l && <><DownloadLicense license={l}/><Link className="btn" href={"/admin/licenses?renew=" + l.id}>Renew</Link></>}
         {c.orgId && <RenameClient orgId={c.orgId} name={c.org?.name ?? c.name}/>}
         {c.orgId && <BlockClient orgId={c.orgId} name={c.name} blocked={c.status === "suspended"}/>}

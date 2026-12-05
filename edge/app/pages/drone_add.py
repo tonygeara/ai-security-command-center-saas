@@ -1,5 +1,6 @@
 """The Add a drone page: pick the kind of drone from a list (DJI, PX4 / ArduPilot, virtual, drone-in-a-box systems,
-Autel, FlytBase, ROS 2), or "Others" to let the PC find a MAVLink aircraft on the network and say what it is."""
+Autel, FlytBase, ROS 2). One "Search for drones" button at the top finds every kind the PC can add by itself
+(MAVLink aircraft, DJI Docks that connected, Drone Link phones looking for a PC) and adds the ones chosen."""
 BODY = r"""
 <style>
 .da-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
@@ -19,8 +20,13 @@ BODY = r"""
 </style>
 <main class="hud-main">
 <div class="page-head"><div><div class="page-kicker">Drones</div><h1 class="page-title">Add a drone</h1>
-<div class="page-sub">Choose the kind of drone. Every drone added here works with the whole system: live view, routes, patrols, alarm responses, the backup drone, no-fly zones and the Drone Grid. Not sure what it is? Choose <b>Others</b> at the end and the PC will find it and tell you its model.</div></div>
+<div class="page-sub">Choose the kind of drone. Every drone added here works with the whole system: live view, routes, patrols, alarm responses, the backup drone, no-fly zones and the Drone Grid. Switch the drone on and press <b>Search for drones</b>: the PC finds it, tells you its model and adds it with one click. Or choose the kind below.</div></div>
 <div class="actions"><a class="hud-btn" href="/drone-control">← Drone page</a></div></div>
+<section class="panel"><div class="panel-head"><div class="panel-title">🔍 Search for drones</div><div class="live" id="srState"></div></div>
+<div class="panel-body"><div class="muted">One search for every kind of drone the PC can add by itself: <b>PX4, ArduPilot and other MAVLink drones</b> (their radio or companion computer sends MAVLink to this PC, UDP 14550, 14540, 14551 or 14560), <b>DJI Docks</b> that connected to this PC through Pilot 2, and <b>DJI drones</b> whose Drone Link phone is looking for a PC. Takes about 6 seconds. Drones already added aren't listed again.</div>
+<div class="actions" style="margin-top:10px"><button class="hud-btn primary" id="scanBtn" onclick="search()">Search for drones</button><button class="hud-btn" id="addAllBtn" style="display:none" onclick="addAll()">Add all found</button></div>
+<div id="found"></div>
+<div class="muted" style="margin-top:8px">Not found? DJI Fly streams and drone-in-a-box systems can't be found this way: choose the kind below, or <a href="#" onclick="pick('other');return false">ask us to connect it</a>.</div></div></section>
 <section class="panel"><div class="panel-head"><div class="panel-title">✈ Kind of drone</div><div class="live" id="daUsed"></div></div>
 <div class="panel-body"><div class="da-grid" id="daList"></div>
 <div id="daForm"></div><div id="daMsg" class="hud-msg"></div>
@@ -47,7 +53,6 @@ const KINDS=[
  {k:'autel',t:'Autel Robotics',d:'EVO II / EVO Max drones and the EVO Nest dock. Connected through Autel’s SDK.',tag:'req'},
  {k:'flytbase',t:'FlytBase',d:'Drones and docks already managed in FlytBase. Connected through FlytBase’s API.',tag:'req'},
  {k:'ros2',t:'ROS 2 robot or drone',d:'Robots and drones running ROS 2 (MAVROS / px4_ros_com bridges). PX4 and ArduPilot drones can also be added directly above.',tag:'req'},
- {k:'others',t:'Others (find it automatically)',d:'The PC listens on the network for MAVLink drones, tells you the make (PX4, ArduPilot…) and type, and adds the one you choose. Anything it can’t find: ask us to connect it.',tag:'auto'},
 ];
 const TAG={ready:'READY',req:'ON REQUEST',auto:'AUTO-DETECT'};
 let cur='',info={};
@@ -57,7 +62,7 @@ function mavForm(title,hint){return `<h3>${esc(title)}</h3>
  <label>Name</label><input id="mName" maxlength="40" placeholder="e.g. North patrol drone">
  <label>Connection</label><input id="mConn" value="udpin:0.0.0.0:14550" placeholder="udpin:0.0.0.0:14550 or tcp:192.168.1.50:5760">
  <div class="muted" style="margin-top:4px">Telemetry radio or companion computer sending to this PC: <code>udpin:0.0.0.0:14550</code>. A drone or companion computer listening on TCP: <code>tcp:&lt;its address&gt;:5760</code>. Simulator (SITL): <code>udpin:0.0.0.0:14540</code> (PX4) or <code>tcp:127.0.0.1:5760</code> (ArduPilot).</div>
- <div class="actions" style="margin-top:10px"><button class="hud-btn primary" onclick="addMav()">Add drone</button><button class="hud-btn" onclick="pick('others')">Find it on the network instead</button></div>`}
+ <div class="actions" style="margin-top:10px"><button class="hud-btn primary" onclick="addMav()">Add drone</button><button class="hud-btn" onclick="search()">Search for it instead</button></div>`}
 function pick(k){cur=k;draw();msg('');const f=$('daForm');const x=KINDS.find(y=>y.k===k);
  if(k==='dji'){f.innerHTML=`<h3>DJI drone</h3><div class="muted">Adds a drone slot with its own pairing QR code and video. Pair it from the Drone page with the Drone Link app on the controller’s phone. Frigate restarts (about 20 s).</div><div class="actions" style="margin-top:10px"><button class="hud-btn primary" onclick="addDji()">Add DJI drone</button></div>`}
  else if(k==='rtmp'){f.innerHTML=`<h3>DJI Fly live stream</h3><div class="muted">In DJI Fly: tap <b>•••</b> &gt; <b>Transmission</b> &gt; <b>Live Streaming Platforms</b> &gt; <b>RTMP</b>, then type the address shown for the drone (or scan its QR code with the phone and copy it). The phone or controller must be on the same Wi-Fi as this PC. Adding one restarts the video service (about 20 s).</div>
@@ -68,9 +73,6 @@ function pick(k){cur=k;draw();msg('');const f=$('daForm');const x=KINDS.find(y=>
  else if(k==='mavsdk')f.innerHTML=mavForm('MAVLink drone','Any autopilot that speaks MAVLink 2 with the common command set (take-off, reposition, return to launch, land).');
  else if(k==='dock'){f.innerHTML=`<h3>DJI Dock</h3><div class="muted">Docks are set up and registered under <b>Devices → Docks</b> (admins), then used on the Drone page under <b>DJI Docks</b>. They need the DJI Docks licence feature.</div><div class="actions" style="margin-top:10px"><a class="hud-btn primary" href="/setup/add#docks" target="_top">Set up a dock</a></div>`}
  else if(k==='virtual'){f.innerHTML=`<h3>Virtual drone</h3><div class="muted">Choose its start point on the map in the Virtual drones tab.</div><div class="actions" style="margin-top:10px"><a class="hud-btn primary" href="/virtual-drones" target="_top">Open Virtual drones</a></div>`}
- else if(k==='others'){f.innerHTML=`<h3>Find a drone on the network</h3><div class="muted">Switch the drone on and make sure its radio or companion computer sends MAVLink to this PC (UDP ports 14550, 14540, 14551 or 14560). The PC listens for about 6 seconds.</div>
-  <div class="actions" style="margin-top:10px"><button class="hud-btn primary" id="scanBtn" onclick="scan()">Search now</button></div><div id="found"></div>
-  <div class="muted" style="margin-top:10px">Nothing found, or a drone that doesn’t use MAVLink? <a href="#" onclick="pick('other');return false">Ask us to connect it</a>.</div>`}
  else{const name=k==='other'?'Another drone or dock':x.t;f.innerHTML=`<h3>${esc(name)}</h3><div class="muted">${k==='other'?'Tell us the make and model.':esc(x.d)} This one needs a partner agreement and set-up by your provider. Send a request and they will contact you.</div>
   <label>Your email</label><input id="rEmail" type="email" placeholder="you@company.com">
   <label>Company</label><input id="rCompany" maxlength="160">
@@ -90,13 +92,33 @@ async function addDji(){if(info.allowed===false){msg(info.message||'The licence�
 async function addMav(conn,name){conn=conn||$('mConn').value.trim();name=name??($('mName')?$('mName').value.trim():'');
  msg('Adding…');const d=await post('/api/mavlink',{connection:conn,name});
  if(d.ok){msg(d.label+' added. Waiting for it to connect…',true);setTimeout(()=>(window.top||window).location.href='/drone-control?drone='+encodeURIComponent(d.drone),1500)}else msg(d.error||'Could not add the drone.',false)}
-async function scan(){const b=$('scanBtn');b.disabled=true;b.textContent='Searching…';$('found').innerHTML='';
- const d=await post('/api/mavlink/scan');b.disabled=false;b.textContent='Search again';
- if(!d.ok){msg(d.error||'Search failed.',false);return}
- if(!d.found.length){$('found').innerHTML=`<p class="muted">No MAVLink drone heard on ports ${esc(d.ports.join(', '))}.</p>`;return}
- window._found=d.found;$('found').innerHTML=d.found.map((x,i)=>`<div class="da-found"><div><b>${esc(x.model)}</b><div class="muted">System ${esc(x.sysid)} · from ${esc(x.address||'?')} · port ${esc(x.port)}</div></div>
-  <div class="actions"><input id="fName${i}" maxlength="40" placeholder="Name" value="${esc(x.model)}" style="width:180px"><button class="hud-btn primary" onclick="addFound(${i})">Add this drone</button></div></div>`).join('')}
-function addFound(i){const x=window._found[i];addMav(x.connection,$('fName'+i).value.trim())}
+const FOUND_ICON={mavlink:'✈',dock:'⌂',phone:'📱'};
+async function search(){const b=$('scanBtn');b.disabled=true;b.textContent='Searching…';$('addAllBtn').style.display='none';
+ $('found').innerHTML='<p class="muted">Listening for drones (about 6 seconds)…</p>';$('scanBtn').scrollIntoView({behavior:'smooth',block:'nearest'});
+ let d;try{d=await post('/api/drone/scan')}finally{b.disabled=false;b.textContent='Search again'}
+ if(!d.ok){$('found').innerHTML='';msg(d.error||'Search failed.',false);return}
+ window._found=d.found;const notes=(d.notes||[]).map(n=>`<p class="muted" style="color:#ffcf7a">${esc(n)}</p>`).join('');
+ $('srState').textContent=d.found.length?`${d.found.length} FOUND`:'NOTHING FOUND';
+ if(!d.found.length){$('found').innerHTML=notes+'<p class="muted">No drone found. Check it is switched on and on the same network as this PC, then search again.</p>';return}
+ $('found').innerHTML=notes+d.found.map((x,i)=>`<div class="da-found" id="fRow${i}"><div><b>${FOUND_ICON[x.kind]||''} ${esc(x.model)}</b><div class="muted">${esc(x.detail)}</div></div>
+  <div class="actions">${x.kind==='phone'?`<button class="hud-btn primary" onclick="addFound(${i})">Add and pair</button>`
+   :`<input id="fName${i}" maxlength="40" placeholder="Name" value="${esc(x.name)}" style="width:180px"><button class="hud-btn primary" onclick="addFound(${i})">Add this ${x.kind==='dock'?'dock':'drone'}</button>`}</div></div>`).join('');
+ $('addAllBtn').style.display=d.found.some(x=>x.kind!=='phone')?'':'none'}
+async function addOne(i){const x=window._found[i];if(!x||x.added)return {ok:true};const nm=$('fName'+i)?$('fName'+i).value.trim():x.name;let d;
+ if(x.kind==='mavlink')d=await post('/api/mavlink',{connection:x.connection,name:nm});
+ else if(x.kind==='dock')d=await post('/api/docks/register',{sn:x.sn,name:nm});
+ else return {ok:false,error:'Phones are paired one at a time.'};
+ if(d.ok){x.added=true;const open=x.kind==='dock'?'/drone-control':'/drone-control?drone='+encodeURIComponent(d.drone);
+  $('fRow'+i).querySelector('.actions').innerHTML=`<span class="muted" style="color:#7dffb0">Added ✓</span><a class="hud-btn" href="${open}" target="_top">Open</a>`}
+ return d}
+async function addFound(i){const x=window._found[i];
+ if(x.kind==='phone'){if(info.allowed===false){msg(info.message||'The licence’s drone limit is reached.',false);return}
+  const d=await post('/api/drone/add');if(d.ok)(window.top||window).location.href='/drone-control?drone='+encodeURIComponent(d.name);else msg(d.error||'Could not add a drone.',false);return}
+ msg('Adding…');const d=await addOne(i);msg(d.ok?(x.model+' added.'):(d.error||'Could not add it.'),!!d.ok);load()}
+async function addAll(){const b=$('addAllBtn');b.disabled=true;let ok=0,bad=[];
+ try{for(let i=0;i<window._found.length;i++){const x=window._found[i];if(x.kind==='phone'||x.added)continue;
+  const d=await addOne(i);if(d.ok)ok++;else bad.push(x.model+': '+(d.error||'not added'))}}finally{b.disabled=false}
+ msg(`${ok} added.`+(bad.length?' '+bad.join(' · '):''),!bad.length);if(!bad.length)b.style.display='none';load()}
 async function askIntegration(k){const d=await post('/api/drone/integration-request',{kind:k,email:$('rEmail').value.trim(),company:$('rCompany').value.trim(),details:$('rDetails').value});
  msg(d.ok?d.message:(d.error||'Could not send.'),!!d.ok)}
 async function removeMav(slot,label){if(!await uiConfirm('Remove '+label+'? Its routes and history stay.'))return;
