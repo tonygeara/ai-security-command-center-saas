@@ -475,8 +475,8 @@ class App(tk.Tk):
         try:
             if run_hidden(['docker','info'], timeout=12).returncode == 0: return True
         except Exception: pass
-        docker_desktop = r'C:\Program Files\Docker\Docker\Docker Desktop.exe'
-        if os.path.exists(docker_desktop):
+        docker_desktop = docker_setup.desktop_exe()
+        if docker_desktop:
             self.emit('log','Starting Docker Desktop...')
             subprocess.Popen([docker_desktop], creationflags=CREATE_NO_WINDOW)
             for _ in range(90):
