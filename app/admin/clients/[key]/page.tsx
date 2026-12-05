@@ -59,8 +59,7 @@ export default async function ClientPage({params}: {params: Promise<{key: string
           {o.status === "trial" && o.trial_ends_at && <p className={Date.parse(o.trial_ends_at) < Date.now() ? "locked" : "muted"}>
             {Date.parse(o.trial_ends_at) < Date.now() ? "Free trial ended on " : "Free trial (Business plan) ends on "}{new Date(o.trial_ends_at).toLocaleDateString()}
             {Date.parse(o.trial_ends_at) < Date.now() ? ": their PCs are paused and the portal only shows Choose a plan. Set the account active to give them more time." : ""}</p>}
-          <p className="muted">{sub?.provider_subscription_id ? "Paid via Stripe" : "No Stripe subscription"}{sub?.current_period_end ? ` · period ends ${String(sub.current_period_end).slice(0, 10)}` : ""}{sub?.cancel_at_period_end ? " · cancels at period end" : ""}</p>
-          <p><a className="btn small" href={"/portal?organization=" + encodeURIComponent(o.id)}>Open their dashboard</a></p></article>
+          <p className="muted">{sub?.provider_subscription_id ? "Paid via Stripe" : "No Stripe subscription"}{sub?.current_period_end ? ` · period ends ${String(sub.current_period_end).slice(0, 10)}` : ""}{sub?.cancel_at_period_end ? " · cancels at period end" : ""}</p></article>
         <article className="card"><h3>Feature access</h3>{FEATURES.map(([k, label]) => {
           const ov = overrides?.find(e => e.feature_key === k), def = defaults?.find(e => e.feature_key === k), lim = ov?.limit_value ?? def?.limit_value;
           // Until "Fly drone from PC" is set for a client, the PC allows flying whenever Drone live is on.
@@ -102,6 +101,7 @@ It can be paired again later with a new code.`}/></div></td></tr>; })}
       {["suspended", "revoked", "cancelled"].includes(c.status) && <span className="badge locked" style={{marginLeft: 8}}>{c.status.toUpperCase()}</span>}
       <h1>{c.name}</h1><p className="muted">{[c.company, c.location].filter(Boolean).join(" · ") || "No company / location yet"}</p></div>
       <div className="portalActions">
+        {c.type === "saas" && c.orgId && <a className="btn" href={"/portal?organization=" + encodeURIComponent(c.orgId)}>Open their dashboard</a>}
         {c.type === "onprem" && l && <><DownloadLicense license={l}/><Link className="btn" href={"/admin/licenses?renew=" + l.id}>Renew</Link></>}
         {c.orgId && <RenameClient orgId={c.orgId} name={c.org?.name ?? c.name}/>}
         {c.orgId && <BlockClient orgId={c.orgId} name={c.name} blocked={c.status === "suspended"}/>}
