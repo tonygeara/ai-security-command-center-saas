@@ -30,6 +30,17 @@ def test_local_installer_and_arch(tmp_path, monkeypatch):
     assert ds.arch() == "amd64" and ds.INSTALLER_URL["amd64"].startswith("https://desktop.docker.com/")
 
 
+def test_desktop_exe_finds_per_user_install():
+    env = {"ProgramFiles": r"C:\Program Files", "LOCALAPPDATA": r"C:\Users\u\AppData\Local"}
+    per_user = r"C:\Users\u\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe"
+    assert ds.desktop_exe(env, exists=lambda p: p == per_user, which=lambda n: None) == per_user
+    assert ds.desktop_exe(env, exists=lambda p: p == ds.DESKTOP_EXE, which=lambda n: None) == ds.DESKTOP_EXE
+    assert ds.desktop_exe(env, exists=lambda p: False, which=lambda n: None) is None
+    # Found through `docker` on PATH (Docker Desktop's resources\bin)
+    exe = r"D:\Tools\Docker\Docker Desktop.exe"
+    assert ds.desktop_exe({}, exists=lambda p: p == exe, which=lambda n: r"D:\Tools\Docker\resources\bin\docker.exe") == exe
+
+
 def test_download_reports_progress(tmp_path):
     body = b"y" * (3 << 20)
 
@@ -50,6 +61,11 @@ def test_signature_must_be_valid_and_from_docker():
     def boom(a, timeout):
         raise OSError("no powershell")
     assert not ds.signature_ok("i.exe", run=boom)
+    calls = []
+    ds.signature_ok(r"C:\it's here\Docker Desktop Installer.exe", run=lambda a, timeout: calls.append(a) or Done(out=""))
+    # The path is inside the script: Windows PowerShell does not pass extra -Command arguments to $args.
+    assert len(calls[0]) == 5 and r"-LiteralPath 'C:\it''s here\Docker Desktop Installer.exe'" in calls[0][4]
+    assert "$args" not in calls[0][4]
 
 
 def test_run_installer_elevated_and_exit_codes():
@@ -58,7 +74,9 @@ def test_run_installer_elevated_and_exit_codes():
         calls.append(args)
         return Done(out="0\n")
     assert ds.run_installer("C:/i.exe", run=run) == 0
-    assert "-Verb RunAs" in calls[0][4] and calls[0][-4:] == ds.INSTALL_ARGS and "--accept-license" in calls[0]
+    script = calls[0][4]
+    assert len(calls[0]) == 5 and "-Verb RunAs" in script and "-FilePath 'C:/i.exe'" in script
+    assert "-ArgumentList " + ",".join(f"'{a}'" for a in ds.INSTALL_ARGS) in script and "$args" not in script
     assert ds.run_installer("i.exe", run=lambda a, timeout: Done(out="3010")) == 3010
     assert ds.run_installer("i.exe", run=lambda a, timeout: Done(out="")) is None  # permission refused
 
