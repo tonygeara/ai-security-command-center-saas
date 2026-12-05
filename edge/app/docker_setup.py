@@ -7,17 +7,22 @@ valid Docker Inc. code signature, then runs with Windows' own permission prompt 
 `install --quiet --accept-license --backend=wsl-2`. Docker may need a restart to finish (WSL 2); the program then
 starts by itself after the restart and sets up the AI services (docker compose).
 
+Docker Desktop can be installed for all users (C:\\Program Files\\Docker\\Docker) or for one Windows user
+(%LOCALAPPDATA%\\Programs\\DockerDesktop): desktop_exe() finds either.
+
 No tkinter here, so the tests can run it anywhere.
 """
 import ntpath
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import urllib.request
 
 CREATE_NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
 DESKTOP_EXE = r'C:\Program Files\Docker\Docker\Docker Desktop.exe'
+DESKTOP_EXE_NAME = 'Docker Desktop.exe'
 INSTALLER_NAME = 'Docker Desktop Installer.exe'
 INSTALLER_URL = {
     'amd64': 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe',
@@ -32,8 +37,42 @@ def _run(args, timeout=60):
     return subprocess.run(args, capture_output=True, text=True, timeout=timeout, creationflags=CREATE_NO_WINDOW)
 
 
-def installed(path=DESKTOP_EXE):
-    return os.path.exists(path)
+def _ps_quote(value):
+    """A PowerShell single-quoted string literal. Values go inside the script itself: Windows PowerShell does not
+    hand arguments after `-Command <script>` to $args (they are joined into the command text instead)."""
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def desktop_candidates(env=None):
+    """Where Docker Desktop.exe can be: all-users install first, then the per-user install."""
+    env = os.environ if env is None else env
+    seen = []
+    for p in (DESKTOP_EXE,
+              ntpath.join(env.get('ProgramW6432') or '', 'Docker', 'Docker', DESKTOP_EXE_NAME) if env.get('ProgramW6432') else None,
+              ntpath.join(env.get('ProgramFiles') or '', 'Docker', 'Docker', DESKTOP_EXE_NAME) if env.get('ProgramFiles') else None,
+              ntpath.join(env.get('LOCALAPPDATA') or '', 'Programs', 'DockerDesktop', DESKTOP_EXE_NAME) if env.get('LOCALAPPDATA') else None):
+        if p and p not in seen:
+            seen.append(p)
+    return seen
+
+
+def desktop_exe(env=None, exists=os.path.exists, which=shutil.which):
+    """The Docker Desktop.exe on this PC, or None. Also follows `docker` on PATH (...\\resources\\bin\\docker.exe)."""
+    for p in desktop_candidates(env):
+        if exists(p):
+            return p
+    cli = which('docker')
+    if cli:
+        p = ntpath.normpath(ntpath.join(ntpath.dirname(cli), '..', '..', DESKTOP_EXE_NAME))
+        if exists(p):
+            return p
+    return None
+
+
+def installed(path=None):
+    if path:
+        return os.path.exists(path)
+    return desktop_exe() is not None
 
 
 def arch():
@@ -73,10 +112,10 @@ def download(url, dest, progress=lambda pct: None, opener=urllib.request.urlopen
 
 def signature_ok(path, run=_run):
     """True when Windows says the file carries a valid code signature from Docker Inc."""
-    ps = ("$s = Get-AuthenticodeSignature -LiteralPath $args[0]; "
+    ps = (f"$s = Get-AuthenticodeSignature -LiteralPath {_ps_quote(path)}; "
           "Write-Output ($s.Status.ToString() + '|' + $s.SignerCertificate.Subject)")
     try:
-        r = run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps, path], timeout=60)
+        r = run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps], timeout=180)
     except Exception:  # noqa: BLE001
         return False
     out = (r.stdout or '').strip().splitlines()[-1:] or ['']
@@ -87,10 +126,11 @@ def signature_ok(path, run=_run):
 def run_installer(path, run=_run):
     """Run the installer with Windows' permission prompt and wait. Returns its exit code (None: refused or failed).
     0 = installed; others usually mean a restart is needed or the person said no."""
-    ps = ("$p = Start-Process -FilePath $args[0] -ArgumentList $args[1..($args.Length-1)] -Verb RunAs -Wait -PassThru; "
+    arglist = ','.join(_ps_quote(a) for a in INSTALL_ARGS)
+    ps = (f"$p = Start-Process -FilePath {_ps_quote(path)} -ArgumentList {arglist} -Verb RunAs -Wait -PassThru; "
           "Write-Output $p.ExitCode")
     try:
-        r = run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps, path, *INSTALL_ARGS], timeout=3600)
+        r = run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps], timeout=3600)
     except Exception:  # noqa: BLE001
         return None
     try:
