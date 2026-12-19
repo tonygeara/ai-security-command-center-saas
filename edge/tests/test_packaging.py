@@ -71,3 +71,13 @@ def test_installer_never_kills_its_own_process_tree():
     iss = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "installer", "installer.iss"), encoding="utf-8").read()
     kills = [line for line in iss.splitlines() if "taskkill" in line.lower() and not line.strip().startswith("{")]
     assert kills and all("/T" not in line.upper().split("'")[3] for line in kills if "Exec(" in line), kills
+
+
+def test_installer_checks_per_user_docker_before_prompt():
+    """A per-user Docker Desktop installation must satisfy Setup's prerequisite check."""
+    iss = _read("installer.iss")
+    detection = iss.split("function DockerDesktopInstalled(): Boolean;", 1)[1].split("function InitializeSetup()", 1)[0]
+    assert r"FileExists(ExpandConstant('{localappdata}\Programs\DockerDesktop\Docker Desktop.exe'))" in detection
+    assert r"FileExists(ExpandConstant('{commonpf64}\Docker\Docker\Docker Desktop.exe'))" in detection
+    assert "FileSearch('docker.exe', GetEnv('PATH'))" in detection
+    assert "if not DockerDesktopInstalled() then" in iss.split("function InitializeSetup()", 1)[1]

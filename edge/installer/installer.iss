@@ -134,6 +134,21 @@ begin
     Sleep(1500); { let Windows release the program files }
 end;
 
+{ Match the launcher's Docker Desktop discovery, including per-user and custom installs. }
+function DockerDesktopInstalled(): Boolean;
+var
+  DockerCli: String;
+begin
+  Result := FileExists(ExpandConstant('{commonpf64}\Docker\Docker\Docker Desktop.exe')) or
+            FileExists(ExpandConstant('{commonpf32}\Docker\Docker\Docker Desktop.exe')) or
+            FileExists(ExpandConstant('{localappdata}\Programs\DockerDesktop\Docker Desktop.exe'));
+  if Result then
+    exit;
+  DockerCli := FileSearch('docker.exe', GetEnv('PATH'));
+  if DockerCli <> '' then
+    Result := FileExists(ExtractFileDir(ExtractFileDir(ExtractFileDir(DockerCli))) + '\Docker Desktop.exe');
+end;
+
 function InitializeSetup(): Boolean;
 begin
   Result := True;
@@ -147,7 +162,7 @@ begin
     Result := False;
     exit;
   end;
-  if not FileExists(ExpandConstant('{commonpf64}\Docker\Docker\Docker Desktop.exe')) then
+  if not DockerDesktopInstalled() then
     if SuppressibleMsgBox('Docker Desktop is required to run the local AI services (Frigate, MQTT, MediaMTX).' + #13#10 + #13#10 +
               'Install it from https://www.docker.com/products/docker-desktop/ before starting the app.' + #13#10 +
               'Continue installing anyway?', mbConfirmation, MB_YESNO, IDYES) = IDNO then
