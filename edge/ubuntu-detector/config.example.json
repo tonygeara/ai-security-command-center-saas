@@ -1,0 +1,7 @@
+{
+  "command_center": "http://192.168.1.20:8080",
+  "receiver_token": "REPLACE_ME",
+  "local_udp_port": 32001,
+  "serial_devices": [],
+  "serial_baud": 115200
+}

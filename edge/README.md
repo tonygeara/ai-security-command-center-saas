@@ -132,6 +132,10 @@ To release a new version, change `APP_VERSION` in both `app/launcher.pyw` and `a
 
 Uses the same data folder as the installed app. Stop the installed app first.
 
+## Ubuntu detector station
+
+The [Ubuntu detector bridge](ubuntu-detector/README.md) forwards decoded Remote ID and acoustic/RF sensor reports to the existing Detector drones page. It runs independently from the Windows installer and uses the existing receiver token.
+
 ## Docker services
 
 The launcher runs `docker compose -p ai-security -f runtime/docker-compose.yml up -d`.

@@ -1,0 +1,14 @@
+[Unit]
+Description=AI Security Ubuntu detector bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/share/ai-ubuntu-detector/receiver.py --config %h/.config/ai-ubuntu-detector/config.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
