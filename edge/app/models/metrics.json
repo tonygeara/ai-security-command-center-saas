@@ -1,0 +1,33 @@
+{
+  "training_images": 712,
+  "validation": {
+    "images": 18,
+    "weapons": 13,
+    "negative_images": 5,
+    "ap50": 0.36301915905876303,
+    "precision_at_0_5": 1.0,
+    "recall_at_0_5": 0.23076923076923078,
+    "false_alert_negative_images": 0
+  },
+  "real_test": {
+    "images": 184,
+    "weapons": 118,
+    "negative_images": 66,
+    "ap50": 0.7083724175918698,
+    "precision_at_0_5": 0.8089887640449438,
+    "recall_at_0_5": 0.6101694915254238,
+    "false_alert_negative_images": 10
+  },
+  "synthetic_test": {
+    "images": 15,
+    "weapons": 15,
+    "negative_images": 0,
+    "ap50": 0.0077007700770077,
+    "precision_at_0_5": 0.0,
+    "recall_at_0_5": 0.0,
+    "false_alert_negative_images": 0
+  },
+  "epochs": 15,
+  "architecture": "YOLOX-Nano 416 single-class",
+  "note": "Dataset-only evaluation; site performance unverified."
+}
