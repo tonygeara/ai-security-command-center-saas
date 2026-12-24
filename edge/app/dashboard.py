@@ -187,7 +187,7 @@ TELEGRAM_DEFAULTS = {
 }
 
 PORT = int(os.environ.get("AI_SECURITY_PORT", "8080"))
-APP_VERSION = "V11.33.0"
+APP_VERSION = "V11.34.0"
 
 DISPLAY_SECONDS = 7
 SPEECH_COOLDOWN = 300
@@ -11148,6 +11148,28 @@ def api_weapons():
     return jsonify({"ok": True, **WEAPON_MONITOR.status(), "events": events,
                     "can_manage": user is None or user.get("role") == "admin",
                     "can_review": user is None or user.get("role") in ("admin", "operator")})
+
+
+@app.route("/api/weapons/laptop-test", methods=["POST"])
+def api_weapons_laptop_test():
+    user = getattr(g, "user", None)
+    if user is not None and user.get("role") not in ("admin", "operator"):
+        return jsonify(ok=False, error="Camera testing requires an admin or operator."), 403
+    if not WEAPON_MONITOR.status()["enabled"]:
+        return jsonify(ok=False, error="Weapon detection is disabled."), 409
+    if request.mimetype != "image/jpeg" or not request.content_length or request.content_length > 2_000_000:
+        return jsonify(ok=False, error="Expected a JPEG frame under 2 MB."), 400
+    jpeg = request.get_data()
+    if not jpeg.startswith(b"\xff\xd8"):
+        return jsonify(ok=False, error="Invalid JPEG frame."), 400
+    model = WEAPON_MONITOR.model
+    detections = model.find(jpeg)
+    status = model.status()
+    if not status["loaded"] or status["error"]:
+        return jsonify(ok=False, error="Weapon model unavailable: " + status["error"]), 503
+    if not WEAPON_MONITOR.status()["enabled"]:
+        return jsonify(ok=False, error="Weapon detection is disabled."), 409
+    return jsonify(ok=True, detections=detections)
 
 
 @app.route("/api/weapons/settings", methods=["POST"])
