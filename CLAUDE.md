@@ -43,7 +43,9 @@ CLAUDE.md-only change builds no installer). Never wait for the owner to ask for 
   repo copies identical to what is deployed (`supabase/functions/*/license.ts` copies must match).
 - Run the edge tests before merging: `edge/tests` (pytest, ~12 minutes; on Linux stub `winsound`).
 
-## Where we left off (30 November 2026)
+## Where we left off (23 December 2026)
+
+- **Released 23 December 2026 (PR #89, `edge-v11.33.0`)**. The Weapons page runs a bundled, locally trained YOLOX-Nano model for possible visible weapons. Detection defaults to enabled and admins can persistently disable it. Fixed-camera detections create annotated evidence and incidents for human review. Both installer builds, the standard upgrade checks and publication passed. The model card records the prototype results and the need for CCTV field validation. Feature records now list 91 features, 32 capabilities and 21 improvements.
 
 - **The drones' 500 m distance-from-home limit stays OFF** (switched off 23 Nov, V11.19.0, on the owner's request;
   `DRONE_LIMITS["max_distance_m"] = None` in `edge/app/dashboard.py`, test `test_distance_from_home_limit_is_off_for_now`).
