@@ -126,3 +126,22 @@ def test_bundled_weapon_model_runs_in_opencv(d):
     detections = model.find(jpeg.tobytes())
     assert model.status()["loaded"] and not model.error
     assert isinstance(detections, list)
+
+
+def test_laptop_camera_test_endpoint(d, client, monkeypatch, tmp_path):
+    import cv2
+    from weapon_detector import WeaponMonitor, WeaponModel
+    monitor = WeaponMonitor(str(tmp_path / "settings.json"), WeaponModel(d.WEAPON_MODEL),
+                            lambda _: None, lambda: [], lambda *args: pytest.fail("Test frames must not alert"))
+    monkeypatch.setattr(d, "WEAPON_MONITOR", monitor)
+    response = client.get("/weapon-detector")
+    assert b"Laptop camera" in response.data
+    assert client.post("/api/weapons/laptop-test", data=b"bad", content_type="image/jpeg").status_code == 400
+    ok, jpeg = cv2.imencode(".jpg", np.full((480, 640, 3), 114, dtype=np.uint8))
+    assert ok
+    response = client.post("/api/weapons/laptop-test", data=jpeg.tobytes(), content_type="image/jpeg")
+    assert response.status_code == 200
+    assert isinstance(response.get_json()["detections"], list)
+    assert monitor.model.status()["loaded"]
+    monitor.set_enabled(False)
+    assert client.post("/api/weapons/laptop-test", data=jpeg.tobytes(), content_type="image/jpeg").status_code == 409
