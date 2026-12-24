@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 PAGES = ["/", "/drone-control", "/drone-control?drone=drone", "/drone-grid", "/virtual-drones", "/maps", "/maps-embed", "/safety", "/settings", "/license",
-         "/setup/add"]
+         "/setup/add", "/weapon-detector"]
 NODE = shutil.which("node")
 
 

@@ -157,3 +157,7 @@ standard cloud edition and the on-prem "AI Command Centre Lebanon" edition), run
 one release (`edge-v<version>`) under **Releases**; the admin portal's Overview links to them. The on-prem USB
 package's offline AI-services file is not built there (run `build_onprem.ps1` on a PC with Docker for that). Pushing a tag such as `edge-v11.2.0` does the
 same. Bump `APP_VERSION` in `app/launcher.pyw` and `app/dashboard.py` first; they must match.
+
+### Visible weapon detection (V11.33.0)
+
+Open **Weapons** from the top navigation. Detection runs locally on configured fixed cameras using the bundled YOLOX-Nano model. The admin can disable or re-enable detection. The selection is retained across restarts and updates. Suspected visible weapons generate an annotated event and an incident for human review. The trained model, source attribution, measured evaluation results and reproduction instructions are in `app/models/MODEL_CARD.md`. The module is experimental and no emergency response is triggered automatically.

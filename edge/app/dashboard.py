@@ -187,7 +187,7 @@ TELEGRAM_DEFAULTS = {
 }
 
 PORT = int(os.environ.get("AI_SECURITY_PORT", "8080"))
-APP_VERSION = "V11.32.2"
+APP_VERSION = "V11.33.0"
 
 DISPLAY_SECONDS = 7
 SPEECH_COOLDOWN = 300
@@ -2401,6 +2401,8 @@ import virtual_drone
 from virtual_drone import VirtualDrone  # noqa: E402
 import satview as satellite_mod
 import dronedetect as dronedetect_mod
+import weapon_detector as weapon_detector_mod
+import pages.weapons
 import pages.satellite, pages.detector, pages.dialogs, pages.drone_control, pages.drone_grid, pages.virtual_drones, pages.drone_add, pages.fleet, pages.device_wizard, pages.maps, pages.safety, pages.live4d, pages.mapsearch, pages.coverage, pages.alarms, pages.replay, pages.reports, pages.robot_add, pages.robots, pages.dock_setup, pages.edgemarks, pages.devicelayer  # noqa: E401
 import users as user_accounts
 import web_access
@@ -3891,6 +3893,7 @@ HUD_NAV_ITEMS = [
     ("robots", "/robots", "⬣", "Robots"),
     ("drone", "/drone-control", "✈", "Drone"),
     ("detector", "/drone-detector", "⌖", "Detector drones"),
+    ("weapons", "/weapon-detector", "⚠", "Weapons"),
     ("devices", "/setup/add", "＋", "Devices"),
     ("settings", "/settings", "⚙", "Settings"),
 ]
@@ -8747,6 +8750,7 @@ def start_assistant():
     threading.Thread(target=_smart_patrol_worker, daemon=True).start()
     threading.Thread(target=_patrol_mode_worker, daemon=True).start()
     threading.Thread(target=_detector_worker, daemon=True).start()
+    threading.Thread(target=_weapon_worker, daemon=True).start()
     threading.Thread(target=_remoteid_udp_worker, daemon=True).start()
     threading.Thread(target=_nofly_watch_worker, daemon=True).start()
     start_mapping()
@@ -11065,6 +11069,99 @@ def _detector_worker():
             detector_tick()
         except Exception as e:
             print("Drone detector error:", e)
+
+
+# ---------- Visible weapon detection: separate local model, human review only ----------
+WEAPON_MODEL = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))),
+                            "models", "weapon_yolox.onnx")
+WEAPON_SETTINGS = os.path.join(DATA_FOLDER, "weapon_detector_settings.json")
+
+
+def _weapon_cameras():
+    names = _frigate_camera_names()
+    over = _sources_over_limit(names)
+    return sorted(n for n in names if not _is_drone_name(n) and not _is_dock_name(n) and n not in over)
+
+
+def _weapon_snapshot(camera):
+    try:
+        response = requests.get(f"{FRIGATE_API_URL}/api/{camera}/latest.jpg",
+                                params={"bbox": 0, "h": 720}, timeout=4)
+        if response.ok and response.content[:2] == b"\xff\xd8":
+            return response.content
+    except requests.RequestException:
+        pass
+    return None
+
+
+def _weapon_alert(camera, detections, jpeg):
+    """Persist annotated evidence and an incident for operator review. Never dispatch automatically."""
+    now = time.time()
+    score = max(d["score"] for d in detections)
+    text = f"Possible visible weapon ({score:.0%} confidence). Human review required."
+    os.makedirs(EVENT_FOLDER, exist_ok=True)
+    path = os.path.join(EVENT_FOLDER, f"weapon_{uuid.uuid4().hex}.jpg")
+    with open(path, "wb") as f:
+        f.write(weapon_detector_mod.annotate(jpeg, detections))
+    incident = INCIDENTS.add(camera, now, "weapon", text, 2, {"snapshot": path, "confidence": score,
+                                                                   "detections": detections})
+    STORE.add_event(weapon_detector_mod.EVENT_TYPE, "Human review required", f"{score:.0%}", camera,
+                    path, t=now, incident=incident)
+    audit_record("weapon detector: suspected weapon", target=camera,
+                 detail={"confidence": score, "incident": incident}, source="system")
+    speak(f"Possible weapon on camera {camera}. Review the detection.", "weapon-review-" + camera)
+
+
+WEAPON_MONITOR = weapon_detector_mod.WeaponMonitor(
+    WEAPON_SETTINGS, weapon_detector_mod.WeaponModel(WEAPON_MODEL),
+    _weapon_snapshot, _weapon_cameras, _weapon_alert)
+
+
+def _weapon_worker():
+    while True:
+        try:
+            WEAPON_MONITOR.tick()
+        except Exception as exc:
+            print("Weapon detector error:", exc)
+        time.sleep(2)
+
+
+@app.route("/weapon-detector")
+def weapon_detector_page():
+    return Response(hud_page("Weapons", pages.weapons.BODY, active="weapons"), mimetype="text/html")
+
+
+@app.route("/api/weapons")
+def api_weapons():
+    user = getattr(g, "user", None)
+    rows = STORE.q("SELECT id FROM events WHERE type=? ORDER BY t DESC, id DESC LIMIT 30",
+                   (weapon_detector_mod.EVENT_TYPE,))
+    events = []
+    for row in rows:
+        event = STORE.event(row["id"])
+        if event is None:
+            continue
+        incident = INCIDENTS.get(event["incident"]) if event["incident"] else None
+        event["review_status"] = incident.get("status", "") if incident else ""
+        event["photo"] = "/events/" + os.path.basename(event["Snapshot"]) if event["Snapshot"] else ""
+        events.append(event)
+    return jsonify({"ok": True, **WEAPON_MONITOR.status(), "events": events,
+                    "can_manage": user is None or user.get("role") == "admin",
+                    "can_review": user is None or user.get("role") in ("admin", "operator")})
+
+
+@app.route("/api/weapons/settings", methods=["POST"])
+def api_weapons_settings():
+    user = getattr(g, "user", None)
+    if user is not None and user.get("role") != "admin":
+        return jsonify({"ok": False, "error": "Only an admin can change weapon detection."}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        WEAPON_MONITOR.set_enabled(data.get("enabled") if isinstance(data, dict) else None)
+    except (ValueError, OSError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    audit_record("weapon detector: settings", target="weapons", detail={"enabled": data["enabled"]})
+    return jsonify({"ok": True, **WEAPON_MONITOR.status()})
 
 
 @app.route("/drone-detector")

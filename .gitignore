@@ -17,6 +17,7 @@ edge_agent_config.json
 telegram_config.json
 camera_recovery*.json
 local_settings.json
+weapon_detector_settings.json
 known_plates.json
 event_history.csv
 ai_security.db*
@@ -33,3 +34,7 @@ edge/.venv-onprem/
 tsconfig.tsbuildinfo
 next-env.d.ts
 docs/ADMIN-GUIDE.txt
+
+# Local weapon detector training datasets, checkpoints and environment.
+.training-*
+.venv-weapon/

@@ -1,0 +1,41 @@
+{
+  "confidence_threshold": 0.35,
+  "iou_threshold": 0.5,
+  "maximum_height": 720,
+  "inference": "full frame plus 4 overlapping crops on images at least 320 pixels in both dimensions",
+  "results": {
+    "validation": {
+      "images": 18,
+      "weapons": 13,
+      "true_positives": 4,
+      "false_positives": 2,
+      "precision": 0.6666666666666666,
+      "recall": 0.3076923076923077,
+      "negative_images": 5,
+      "false_alert_negative_images": 1,
+      "median_inference_ms": 110.0
+    },
+    "real_test": {
+      "images": 184,
+      "weapons": 118,
+      "true_positives": 84,
+      "false_positives": 55,
+      "precision": 0.60431654676259,
+      "recall": 0.711864406779661,
+      "negative_images": 66,
+      "false_alert_negative_images": 16,
+      "median_inference_ms": 110.0
+    },
+    "synthetic_test": {
+      "images": 15,
+      "weapons": 15,
+      "true_positives": 9,
+      "false_positives": 6,
+      "precision": 0.6,
+      "recall": 0.6,
+      "negative_images": 0,
+      "false_alert_negative_images": 0,
+      "median_inference_ms": 110.0
+    }
+  }
+}
